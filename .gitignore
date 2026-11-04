@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+*/node_modules/
+
+# Environment Variables (CRITICAL: NEVER COMMIT PASSWORDS OR API KEYS)
+.env
+.env.local
+.env.*.local
+*.env
+backend/.env
+frontend/.env
+
+# Local Database Data Files (Never commit raw database files)
+data/
+data/db/
+
+# Build and Compilation Outputs
+dist/
+build/
+*/dist/
+*/build/
+
+# Vercel Deployment Artifacts
+.vercel/
+*/.vercel/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+
+# OS and Editor Specific Files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+

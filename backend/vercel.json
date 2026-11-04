@@ -1,0 +1,20 @@
+{
+  "version": 2,
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/prospecting/cron",
+      "schedule": "0 7 * * *"
+    },
+    {
+      "path": "/api/analytics/daily-digest/cron",
+      "schedule": "0 17 * * *"
+    }
+  ]
+}
+
