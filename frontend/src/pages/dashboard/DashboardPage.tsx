@@ -283,10 +283,10 @@ export const DashboardPage: React.FC = () => {
         />
 
         <StatCard
-          title="Pipeline Value"
-          value={`₦${metrics.estimatedPipelineValue.toLocaleString()}`}
+          title="Deals Won"
+          value={metrics.convertedClients}
           highlight={true}
-          icon={<DollarSign className="w-5 h-5 text-brand-orange" />}
+          icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />}
         />
       </div>
 

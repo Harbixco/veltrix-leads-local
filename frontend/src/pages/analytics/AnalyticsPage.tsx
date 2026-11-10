@@ -15,6 +15,7 @@ import {
   Layers,
   ArrowRight,
   PieChart,
+  Send,
 } from 'lucide-react';
 import { getAnalyticsBreakdown } from '../../services/leadService';
 import { AnalyticsBreakdown } from '../../types';
@@ -84,19 +85,19 @@ export const AnalyticsPage: React.FC = () => {
             <Target className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Pipeline Leads</p>
+            <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Total Leads</p>
             <h3 className="text-xl font-bold text-slate-900">{data?.totalLeads ?? 0}</h3>
           </div>
         </div>
 
         <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex items-center gap-3">
           <div className="w-10 h-10 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-            <DollarSign className="w-5 h-5" />
+            <Send className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Gross Pipeline Value</p>
+            <p className="text-[11px] font-medium text-slate-500 uppercase tracking-wider">Contacted Prospects</p>
             <h3 className="text-xl font-bold text-slate-900">
-              {data ? formatNaira(data.totalPipelineValue) : '₦0'}
+              {data?.funnel.contacted ?? 0}
             </h3>
           </div>
         </div>
