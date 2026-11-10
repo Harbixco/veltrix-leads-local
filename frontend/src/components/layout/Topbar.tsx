@@ -16,9 +16,10 @@ import {
 
 interface TopbarProps {
   onToggleSidebar?: () => void;
+  onOpenMobileMenu?: () => void;
 }
 
-export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
+export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar, onOpenMobileMenu }) => {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -55,16 +56,24 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar }) => {
 
   return (
     <header className="h-16 bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between z-20">
-      {/* Left side: Mobile Toggle */}
-      <div className="flex items-center gap-3">
-        {onToggleSidebar && (
-          <button
-            onClick={onToggleSidebar}
-            className="md:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-        )}
+      {/* Left side: Mobile Toggle & Brand */}
+      <div className="flex items-center gap-2.5">
+        <button
+          onClick={onOpenMobileMenu || onToggleSidebar}
+          className="md:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 transition-colors"
+          title="Open Menu"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+
+        <div className="md:hidden flex items-center gap-2">
+          <div className="w-7 h-7 rounded-lg bg-brand-orange text-white flex items-center justify-center font-black text-xs shadow-xs">
+            V
+          </div>
+          <span className="font-extrabold text-xs tracking-wider text-slate-900">
+            VELTRIX <span className="text-brand-orange">LEADS</span>
+          </span>
+        </div>
       </div>
 
       {/* Right side: Actions, Notifications, User Profile */}

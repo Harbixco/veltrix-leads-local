@@ -122,13 +122,13 @@ export const DashboardPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Clean Header */}
-      <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200">
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight">Dashboard</h1>
           <p className="text-xs text-slate-500">Overview of your leads and pipeline</p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             variant="outline"
             size="sm"
@@ -227,11 +227,11 @@ export const DashboardPage: React.FC = () => {
           </div>
 
           {/* Action buttons */}
-          <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0 w-full lg:w-auto">
             {todayIngestedCount > 0 && (
               <button
                 onClick={() => setIsQueueOpen(true)}
-                className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-600/30 flex items-center gap-2 transition-all"
+                className="w-full sm:w-auto justify-center px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white text-xs sm:text-sm font-bold shadow-md shadow-emerald-600/30 flex items-center gap-2 transition-all"
               >
                 <Zap className="w-4 h-4 fill-white" />
                 <span>Start Queue Mode ({todayIngestedCount} Leads)</span>
@@ -241,6 +241,7 @@ export const DashboardPage: React.FC = () => {
             <Button
               variant={todayIngestedCount > 0 ? 'outline' : 'primary'}
               size="md"
+              className="w-full sm:w-auto justify-center"
               onClick={() => handleRunMorningProspecting()}
               disabled={isRunningBatch}
               icon={
@@ -262,7 +263,7 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* 4 Focused Key Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <StatCard
           title="Total Leads"
           value={metrics.totalLeads}

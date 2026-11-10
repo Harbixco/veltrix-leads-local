@@ -23,6 +23,7 @@ import {
   UploadCloud,
   Eye,
   Zap,
+  Instagram,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -37,6 +38,7 @@ import { CsvImportModal } from '../../components/leads/CsvImportModal';
 import { LeadKanbanBoard } from '../../components/leads/LeadKanbanBoard';
 import { WhatsAppQueueDrawer } from '../../components/outreach/WhatsAppQueueDrawer';
 import { formatNigerianWhatsAppNumber } from '../../utils/phoneUtils';
+import { cleanInstagramHandle } from '../../utils/instagramUtils';
 import { TARGET_LOCATION_GROUPS } from '../../config/nigerianLocations';
 
 export const LeadsListPage: React.FC = () => {
@@ -258,11 +260,20 @@ export const LeadsListPage: React.FC = () => {
     <div className="space-y-5">
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-2 border-b border-slate-200">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Leads</h1>
-          <p className="text-xs text-slate-500">{totalLeads} total prospects</p>
+        <div className="flex items-center justify-between sm:block">
+          <div>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Leads</h1>
+            <p className="text-xs text-slate-500">{totalLeads} total prospects</p>
+          </div>
+          {/* Mobile direct Add Lead button */}
+          <div className="sm:hidden">
+            <Button variant="primary" size="sm" onClick={() => setIsModalOpen(true)} icon={<Plus className="w-3.5 h-3.5" />}>
+              Add Lead
+            </Button>
+          </div>
         </div>
-        <div className="flex items-center gap-2 flex-wrap">
+
+        <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
           {/* View Toggle */}
           <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
             <button
@@ -272,7 +283,7 @@ export const LeadsListPage: React.FC = () => {
               }`}
             >
               <LayoutList className="w-3.5 h-3.5" />
-              <span>Table</span>
+              <span>List</span>
             </button>
             <button
               onClick={() => setViewMode('kanban')}
@@ -287,7 +298,7 @@ export const LeadsListPage: React.FC = () => {
 
           <button
             onClick={() => handleStartQueue(selectedLeadIds.length > 0 ? 'selected' : 'uncontacted')}
-            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
+            className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 transition-all"
             title="Start Rapid-Fire WhatsApp Outreach Queue"
           >
             <Zap className="w-3.5 h-3.5 fill-white" />
@@ -295,14 +306,16 @@ export const LeadsListPage: React.FC = () => {
           </button>
 
           <Button variant="outline" size="sm" onClick={fetchLeads} icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}>
-            Refresh
+            <span className="hidden sm:inline">Refresh</span>
           </Button>
           <Button variant="outline" size="sm" onClick={() => setIsCsvModalOpen(true)} icon={<UploadCloud className="w-3.5 h-3.5 text-emerald-600" />}>
-            Import CSV
+            <span className="hidden sm:inline">Import CSV</span>
           </Button>
-          <Button variant="primary" size="sm" onClick={() => setIsModalOpen(true)} icon={<Plus className="w-3.5 h-3.5" />}>
-            Add Lead
-          </Button>
+          <div className="hidden sm:block">
+            <Button variant="primary" size="sm" onClick={() => setIsModalOpen(true)} icon={<Plus className="w-3.5 h-3.5" />}>
+              Add Lead
+            </Button>
+          </div>
         </div>
       </div>
 
@@ -374,99 +387,99 @@ export const LeadsListPage: React.FC = () => {
             onStatusChange={handleStatusChange}
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
-                <tr>
-                  <th className="py-3 px-3 w-8">
-                    <input
-                      type="checkbox"
-                      checked={leads.length > 0 && leads.every((l) => selectedLeadIds.includes(l._id))}
-                      onChange={toggleSelectAllOnPage}
-                      className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                      title="Select all on page"
-                    />
-                  </th>
-                  <th className="py-3 px-4 font-semibold">Business</th>
-                  <th className="py-3 px-3 font-semibold">Location</th>
-                  <th className="py-3 px-3 font-semibold">Readiness Score</th>
-                  <th className="py-3 px-3 font-semibold">Recommended Package</th>
-                  <th className="py-3 px-3 font-semibold">Contact Channels</th>
-                  <th className="py-3 px-3 font-semibold">Pipeline Status</th>
-                  <th className="py-3 px-3 font-semibold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {leads.map((lead) => {
-                  const isSelected = selectedLeadIds.includes(lead._id);
-                  const score = lead.qualification?.score || 0;
-                  const waCleanPhone = formatNigerianWhatsAppNumber(lead.phone);
-                  const waUrl = waCleanPhone ? `https://wa.me/${waCleanPhone}` : null;
+          <div>
+            {/* 1. Mobile Cards View (< md) */}
+            <div className="space-y-3 block md:hidden">
+              {/* Select All Bar on Mobile */}
+              <div className="flex items-center justify-between px-1 py-1 text-xs text-slate-600 border-b border-slate-100">
+                <label className="flex items-center gap-2 cursor-pointer font-medium">
+                  <input
+                    type="checkbox"
+                    checked={leads.length > 0 && leads.every((l) => selectedLeadIds.includes(l._id))}
+                    onChange={toggleSelectAllOnPage}
+                    className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                  />
+                  <span>Select all on page ({leads.length})</span>
+                </label>
+                {selectedLeadIds.length > 0 && (
+                  <span className="font-bold text-emerald-600">{selectedLeadIds.length} selected</span>
+                )}
+              </div>
 
-                  return (
-                    <tr
-                      key={lead._id}
-                      className={`hover:bg-slate-50/80 transition-colors ${
-                        isSelected ? 'bg-emerald-50/50' : ''
-                      }`}
-                    >
-                      <td className="py-3.5 px-3">
+              {leads.map((lead) => {
+                const isSelected = selectedLeadIds.includes(lead._id);
+                const score = lead.qualification?.score || 0;
+                const waCleanPhone = formatNigerianWhatsAppNumber(lead.phone);
+                const waUrl = waCleanPhone ? `https://wa.me/${waCleanPhone}` : null;
+                const igHandle = cleanInstagramHandle(lead.instagramUrl || lead.businessName);
+
+                return (
+                  <div
+                    key={lead._id}
+                    className={`p-3.5 rounded-xl border transition-all bg-white ${
+                      isSelected
+                        ? 'border-emerald-500 bg-emerald-50/30 ring-1 ring-emerald-500 shadow-xs'
+                        : 'border-slate-200 shadow-2xs hover:border-slate-300'
+                    }`}
+                  >
+                    {/* Top Row: Checkbox, Name, Status */}
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2.5 flex-1 min-w-0">
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleSelectLead(lead._id)}
-                          className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                          className="mt-1 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer shrink-0"
                         />
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          <div
-                            onClick={() => setSelectedLeadForDrawer(lead)}
-                            className="font-semibold text-slate-900 text-sm hover:text-brand-orange cursor-pointer transition-colors"
-                          >
-                            {lead.businessName}
+                        <div className="flex-1 min-w-0" onClick={() => setSelectedLeadForDrawer(lead)}>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <h3 className="font-bold text-slate-900 text-sm truncate hover:text-brand-orange cursor-pointer">
+                              {lead.businessName}
+                            </h3>
+                            {lead.demoViewsCount && lead.demoViewsCount > 0 ? (
+                              <span className="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 text-white inline-flex items-center gap-0.5 animate-pulse">
+                                🔥 ({lead.demoViewsCount}x)
+                              </span>
+                            ) : null}
                           </div>
-                          {lead.demoViewsCount && lead.demoViewsCount > 0 ? (
-                            <span className="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 text-white inline-flex items-center gap-0.5 shadow-2xs animate-pulse">
-                              🔥 Viewed Demo ({lead.demoViewsCount}x)
-                            </span>
-                          ) : null}
+                          <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                            {lead.industry} • <span className="font-medium text-slate-700">{lead.city}</span>
+                          </p>
                         </div>
-                        <div className="text-[11px] text-slate-500">{lead.industry}</div>
-                        {lead.instagramUrl && (
-                          <a
-                            href={lead.instagramUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[10px] text-blue-600 hover:underline inline-flex items-center gap-0.5 mt-0.5"
-                          >
-                            Instagram Profile <ExternalLink className="w-2.5 h-2.5" />
-                          </a>
-                        )}
-                      </td>
-                      <td className="py-3.5 px-3">
-                        <span className="font-medium text-slate-800">{lead.city}</span>
-                        <div className="text-[10px] text-slate-400">Nigeria</div>
-                      </td>
-                      <td className="py-3.5 px-3">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className={`px-2 py-0.5 rounded font-bold text-xs ${
-                              score >= 70
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : score >= 45
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-slate-100 text-slate-700'
-                            }`}
-                          >
-                            {score}/100
-                          </span>
-                        </div>
-                        <div className="text-[10px] text-slate-500 mt-0.5">
-                          {lead.qualification?.priority || 'Standard'} Priority
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-3">
+                      </div>
+
+                      {/* Status Dropdown */}
+                      <select
+                        value={lead.status}
+                        onChange={(e) => handleStatusChange(lead._id, e.target.value)}
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-800 shrink-0"
+                      >
+                        {statuses.filter((s) => s !== 'All').map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Middle Info: Score & Package */}
+                    <div className="flex items-center justify-between gap-2 mt-2.5 pt-2 border-t border-slate-100 text-xs">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] text-slate-400 font-medium">Readiness:</span>
+                        <span
+                          className={`px-1.5 py-0.2 rounded font-extrabold text-[11px] ${
+                            score >= 70
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : score >= 45
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-100 text-slate-700'
+                          }`}
+                        >
+                          {score}/100
+                        </span>
+                      </div>
+
+                      <div className="truncate">
                         <Badge
                           variant={
                             lead.recommendedPackage === 'Growth Store'
@@ -478,77 +491,240 @@ export const LeadsListPage: React.FC = () => {
                         >
                           {lead.recommendedPackage}
                         </Badge>
-                      </td>
-                      <td className="py-3.5 px-3">
-                        <div className="space-y-1">
-                          {lead.phone && (
-                            <div className="flex items-center gap-1.5 text-slate-700">
-                              <Phone className="w-3 h-3 text-slate-400" />
-                              <span>{lead.phone}</span>
-                              {waUrl && (
-                                <a
-                                  href={waUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="text-[10px] text-emerald-600 hover:underline font-semibold"
-                                >
-                                  (WhatsApp)
-                                </a>
-                              )}
-                            </div>
-                          )}
-                          {lead.email && (
-                            <div className="flex items-center gap-1.5 text-slate-600">
-                              <Mail className="w-3 h-3 text-slate-400" />
-                              <span className="truncate max-w-[140px]">{lead.email}</span>
-                            </div>
-                          )}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-3">
-                        <select
-                          value={lead.status}
-                          onChange={(e) => handleStatusChange(lead._id, e.target.value)}
-                          className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                      </div>
+                    </div>
+
+                    {/* Action Row: 1-Tap WhatsApp, IG, Details, Delete */}
+                    <div className="flex items-center gap-2 mt-3 pt-2.5 border-t border-slate-100">
+                      {waUrl ? (
+                        <a
+                          href={waUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-xs active:scale-98 transition-all"
                         >
-                          {statuses.filter((s) => s !== 'All').map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-3.5 px-3 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            onClick={() => setSelectedLeadForDrawer(lead)}
-                            className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded transition-colors"
-                            title="View Full Profile & Notes"
+                          <Phone className="w-3.5 h-3.5 fill-white" />
+                          <span>WhatsApp</span>
+                        </a>
+                      ) : (
+                        <button
+                          disabled
+                          className="flex-1 py-2 px-3 rounded-xl bg-slate-100 text-slate-400 text-xs font-semibold flex items-center justify-center gap-1 cursor-not-allowed"
+                        >
+                          <span>No Phone</span>
+                        </button>
+                      )}
+
+                      {lead.instagramUrl && (
+                        <a
+                          href={lead.instagramUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="py-2 px-2.5 rounded-xl border border-pink-200 bg-pink-50 text-pink-700 hover:bg-pink-100 text-xs font-bold flex items-center justify-center gap-1 transition-colors"
+                          title="Instagram Profile"
+                        >
+                          <Instagram className="w-3.5 h-3.5" />
+                          <span className="text-[11px]">IG</span>
+                        </a>
+                      )}
+
+                      <button
+                        onClick={() => setSelectedLeadForDrawer(lead)}
+                        className="py-2 px-3 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 text-xs font-bold transition-colors"
+                      >
+                        Details
+                      </button>
+
+                      <button
+                        onClick={() => handleDelete(lead._id, lead.businessName)}
+                        className="p-2 text-slate-400 hover:text-red-600 transition-colors rounded-xl hover:bg-red-50"
+                        title="Delete"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* 2. Desktop Table View (>= md) */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 text-slate-600 uppercase text-[10px] tracking-wider border-b border-slate-200">
+                  <tr>
+                    <th className="py-3 px-3 w-8">
+                      <input
+                        type="checkbox"
+                        checked={leads.length > 0 && leads.every((l) => selectedLeadIds.includes(l._id))}
+                        onChange={toggleSelectAllOnPage}
+                        className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                        title="Select all on page"
+                      />
+                    </th>
+                    <th className="py-3 px-4 font-semibold">Business</th>
+                    <th className="py-3 px-3 font-semibold">Location</th>
+                    <th className="py-3 px-3 font-semibold">Readiness Score</th>
+                    <th className="py-3 px-3 font-semibold">Recommended Package</th>
+                    <th className="py-3 px-3 font-semibold">Contact Channels</th>
+                    <th className="py-3 px-3 font-semibold">Pipeline Status</th>
+                    <th className="py-3 px-3 font-semibold text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {leads.map((lead) => {
+                    const isSelected = selectedLeadIds.includes(lead._id);
+                    const score = lead.qualification?.score || 0;
+                    const waCleanPhone = formatNigerianWhatsAppNumber(lead.phone);
+                    const waUrl = waCleanPhone ? `https://wa.me/${waCleanPhone}` : null;
+
+                    return (
+                      <tr
+                        key={lead._id}
+                        className={`hover:bg-slate-50/80 transition-colors ${
+                          isSelected ? 'bg-emerald-50/50' : ''
+                        }`}
+                      >
+                        <td className="py-3.5 px-3">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => toggleSelectLead(lead._id)}
+                            className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                          />
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <div
+                              onClick={() => setSelectedLeadForDrawer(lead)}
+                              className="font-semibold text-slate-900 text-sm hover:text-brand-orange cursor-pointer transition-colors"
+                            >
+                              {lead.businessName}
+                            </div>
+                            {lead.demoViewsCount && lead.demoViewsCount > 0 ? (
+                              <span className="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 text-white inline-flex items-center gap-0.5 shadow-2xs animate-pulse">
+                                🔥 Viewed Demo ({lead.demoViewsCount}x)
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="text-[11px] text-slate-500">{lead.industry}</div>
+                          {lead.instagramUrl && (
+                            <a
+                              href={lead.instagramUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[10px] text-blue-600 hover:underline inline-flex items-center gap-0.5 mt-0.5"
+                            >
+                              Instagram Profile <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-3">
+                          <span className="font-medium text-slate-800">{lead.city}</span>
+                          <div className="text-[10px] text-slate-400">Nigeria</div>
+                        </td>
+                        <td className="py-3.5 px-3">
+                          <div className="flex items-center gap-1.5">
+                            <span
+                              className={`px-2 py-0.5 rounded font-bold text-xs ${
+                                score >= 70
+                                  ? 'bg-emerald-100 text-emerald-800'
+                                  : score >= 45
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-slate-100 text-slate-700'
+                              }`}
+                            >
+                              {score}/100
+                            </span>
+                          </div>
+                          <div className="text-[10px] text-slate-500 mt-0.5">
+                            {lead.qualification?.priority || 'Standard'} Priority
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-3">
+                          <Badge
+                            variant={
+                              lead.recommendedPackage === 'Growth Store'
+                                ? 'purple'
+                                : lead.recommendedPackage === 'Business Store'
+                                ? 'orange'
+                                : 'blue'
+                            }
                           >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => navigate(`/outreach?leadId=${lead._id}`)}
-                            icon={<Send className="w-3 h-3" />}
+                            {lead.recommendedPackage}
+                          </Badge>
+                        </td>
+                        <td className="py-3.5 px-3">
+                          <div className="space-y-1">
+                            {lead.phone && (
+                              <div className="flex items-center gap-1.5 text-slate-700">
+                                <Phone className="w-3 h-3 text-slate-400" />
+                                <span>{lead.phone}</span>
+                                {waUrl && (
+                                  <a
+                                    href={waUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-[10px] text-emerald-600 hover:underline font-semibold"
+                                  >
+                                    (WhatsApp)
+                                  </a>
+                                )}
+                              </div>
+                            )}
+                            {lead.email && (
+                              <div className="flex items-center gap-1.5 text-slate-600">
+                                <Mail className="w-3 h-3 text-slate-400" />
+                                <span className="truncate max-w-[140px]">{lead.email}</span>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-3">
+                          <select
+                            value={lead.status}
+                            onChange={(e) => handleStatusChange(lead._id, e.target.value)}
+                            className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900"
                           >
-                            Pitch
-                          </Button>
-                          <button
-                            onClick={() => handleDelete(lead._id, lead.businessName)}
-                            className="p-1.5 text-slate-400 hover:text-red-600 transition-colors rounded hover:bg-red-50"
-                            title="Delete Lead"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                            {statuses.filter((s) => s !== 'All').map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="py-3.5 px-3 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              onClick={() => setSelectedLeadForDrawer(lead)}
+                              className="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded transition-colors"
+                              title="View Full Profile & Notes"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                            </button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => navigate(`/outreach?leadId=${lead._id}`)}
+                              icon={<Send className="w-3 h-3" />}
+                            >
+                              Pitch
+                            </Button>
+                            <button
+                              onClick={() => handleDelete(lead._id, lead.businessName)}
+                              className="p-1.5 text-slate-400 hover:text-red-600 transition-colors rounded hover:bg-red-50"
+                              title="Delete Lead"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
 
             {/* Pagination Controls */}
             {totalPages > 1 && (

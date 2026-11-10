@@ -11,7 +11,8 @@ import analyticsRoutes from './routes/analyticsRoutes.js';
 import discoveryRoutes from './routes/discoveryRoutes.js';
 import prospectingRoutes from './routes/prospectingRoutes.js';
 import trackerRoutes from './routes/trackerRoutes.js';
-import { getDbStatus } from './config/db.js';
+import { getDbStatus, connectDB } from './config/db.js';
+import { seedDefaultAdmin } from './utils/seedAdmin.js';
 
 const app = express();
 
@@ -48,6 +49,62 @@ app.use(cookieParser());
 if (process.env.NODE_ENV !== 'test') {
   app.use(morgan('dev'));
 }
+
+// Serverless / Fluid DB Auto-connection middleware
+let isInitialized = false;
+app.use(async (_req: Request, _res: Response, next: NextFunction) => {
+  if (!isInitialized) {
+    try {
+      const ok = await connectDB();
+      if (ok) {
+        await seedDefaultAdmin();
+        isInitialized = true;
+      }
+    } catch (err) {
+      console.warn('[Veltrix Leads] Background DB connect notice:', err);
+    }
+  }
+  next();
+});
+
+// Root API Welcome & Status (Avoid 404 when visiting root URL directly in browser)
+app.get('/', (_req: Request, res: Response) => {
+  const dbStatus = getDbStatus();
+  res.status(200).json({
+    status: 'healthy',
+    service: 'Veltrix Leads CRM Platform API',
+    company: 'Veltrix Hub',
+    website: 'https://veltrixhub.ng',
+    version: '1.0.0',
+    environment: process.env.NODE_ENV || 'production',
+    database: {
+      connected: dbStatus.connected,
+      host: dbStatus.host,
+      databaseName: dbStatus.name,
+    },
+    endpoints: {
+      health: '/api/health',
+      auth: '/api/auth',
+      leads: '/api/leads',
+      discovery: '/api/discovery',
+      prospecting: '/api/prospecting',
+      analytics: '/api/analytics',
+      tracker: '/api/tracker',
+    },
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get('/api', (_req: Request, res: Response) => {
+  res.status(200).json({
+    status: 'healthy',
+    service: 'Veltrix Leads CRM Platform API',
+    company: 'Veltrix Hub',
+    version: '1.0.0',
+    healthCheck: '/api/health',
+    timestamp: new Date().toISOString(),
+  });
+});
 
 // Auth route rate limiting (prevent brute force)
 const authLimiter = rateLimit({
