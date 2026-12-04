@@ -13,6 +13,7 @@ import {
   ChevronRight,
   ExternalLink,
   X,
+  MessageSquare,
 } from 'lucide-react';
 import { getDashboardMetrics } from '../../services/leadService';
 
@@ -57,6 +58,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     { name: 'Leads', path: '/leads', icon: Users },
     { name: 'Outreach', path: '/outreach', icon: Send },
     { name: 'Follow-ups', path: '/follow-ups', icon: CalendarCheck, badge: followUpsDue },
+    { name: 'WhatsApp Follow Up', path: '/whatsapp-follow-up', icon: MessageSquare },
     { name: 'Campaigns', path: '/campaigns', icon: Layers },
     { name: 'Demos', path: '/demos', icon: FolderGit2 },
     { name: 'Settings', path: '/settings', icon: Settings },

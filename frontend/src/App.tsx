@@ -33,6 +33,7 @@ export const App: React.FC = () => {
               <Route path="/leads" element={<LeadsListPage />} />
               <Route path="/outreach" element={<OutreachStudioPage />} />
               <Route path="/follow-ups" element={<FollowUpsPage />} />
+              <Route path="/whatsapp-follow-up" element={<FollowUpsPage defaultTab="whatsapp" />} />
               <Route path="/campaigns" element={<CampaignsPage />} />
               <Route path="/demos" element={<DemoLibraryPage />} />
               <Route path="/analytics" element={<AnalyticsPage />} />

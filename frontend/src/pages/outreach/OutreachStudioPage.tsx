@@ -65,7 +65,7 @@ export const OutreachStudioPage: React.FC = () => {
         if (leadFilter === 'uncontacted') {
           params.status = 'Uncontacted';
         } else if (leadFilter === 'contacted') {
-          params.followUpFilter = 'contacted';
+          params.followUpFilter = 'whatsapp_followup';
           params.sortBy = 'lastContactedDate';
           params.sortOrder = 'desc';
         }
@@ -219,7 +219,11 @@ Website: https://veltrixhub.ng`;
 
     // Auto mark as contacted
     try {
-      const updated = await updateLeadStatus(selectedLead._id, 'Contacted');
+      const updated = await updateLeadStatus(
+        selectedLead._id,
+        'Contacted',
+        'Pitched via WhatsApp in Outreach Studio'
+      );
       toast.success('Opened WhatsApp & updated status to Contacted');
       setLeads((prev) => prev.map((l) => (l._id === selectedLead._id ? updated : l)));
     } catch {

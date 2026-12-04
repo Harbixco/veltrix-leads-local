@@ -293,9 +293,9 @@ export const DashboardPage: React.FC = () => {
         <StatCard
           title="Contacted"
           value={metrics.contactedLeads}
-          subtitle="Tap to view & follow up"
+          subtitle="Tap for WhatsApp Follow Up"
           icon={<Send className="w-5 h-5 text-blue-500" />}
-          onClick={() => navigate('/follow-ups?tab=contacted')}
+          onClick={() => navigate('/whatsapp-follow-up')}
         />
 
         <StatCard
@@ -341,10 +341,10 @@ export const DashboardPage: React.FC = () => {
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => navigate('/follow-ups?tab=contacted')}
+                  onClick={() => navigate('/whatsapp-follow-up')}
                   icon={<ArrowRight className="w-3.5 h-3.5" />}
                 >
-                  View Contacted Leads ({metrics.contactedLeads})
+                  WhatsApp Follow Up ({metrics.contactedLeads})
                 </Button>
               )}
             </div>

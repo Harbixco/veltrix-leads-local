@@ -12,7 +12,7 @@ export interface LeadFilterParams {
   recommendedPackage?: string;
   minScore?: number;
   hasPhone?: boolean | string;
-  followUpFilter?: 'today' | 'overdue' | 'upcoming' | 'unscheduled' | 'stale' | 'contacted';
+  followUpFilter?: 'today' | 'overdue' | 'upcoming' | 'unscheduled' | 'stale' | 'contacted' | 'whatsapp_followup';
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
 }

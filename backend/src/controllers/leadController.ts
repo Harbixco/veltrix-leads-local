@@ -5,6 +5,59 @@ import { AuthenticatedRequest } from '../middlewares/authMiddleware.js';
 import { sendPitchEmail } from '../services/emailService.js';
 import { AIPitchService } from '../services/aiPitchService.js';
 
+const escapeRegex = (val: string): string => val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const buildSearchOrConditions = (term: string): any[] => {
+  const escaped = escapeRegex(term);
+  const orConditions: any[] = [
+    { businessName: { $regex: escaped, $options: 'i' } },
+    { city: { $regex: escaped, $options: 'i' } },
+    { phone: { $regex: escaped, $options: 'i' } },
+    { email: { $regex: escaped, $options: 'i' } },
+    { industry: { $regex: escaped, $options: 'i' } },
+    { instagramUrl: { $regex: escaped, $options: 'i' } },
+    { notes: { $regex: escaped, $options: 'i' } },
+  ];
+
+  const digits = term.replace(/\D/g, '');
+  if (digits.length >= 4) {
+    const flexPattern = digits.split('').join('[\\s\\-()]*');
+    orConditions.push({ phone: { $regex: flexPattern } });
+
+    if (digits.startsWith('0') && digits.length >= 4) {
+      const localCore = digits.slice(1).split('').join('[\\s\\-()]*');
+      orConditions.push({ phone: { $regex: localCore } });
+    } else if (digits.startsWith('234') && digits.length >= 6) {
+      const intlCore = digits.slice(3).split('').join('[\\s\\-()]*');
+      orConditions.push({ phone: { $regex: intlCore } });
+    }
+  }
+
+  return orConditions;
+};
+
+const getWhatsAppFollowUpConditions = (): any[] => [
+  {
+    $or: [
+      { status: { $in: ['Contacted', 'Replied', 'Interested', 'Meeting Scheduled', 'Proposal Sent', 'Won'] } },
+      { lastContactedDate: { $exists: true, $ne: null } },
+      { 'activityHistory.action': /whatsapp/i },
+      { 'activityHistory.notes': /whatsapp/i },
+      { notes: /whatsapp/i },
+    ],
+  },
+  {
+    $or: [
+      { phone: { $exists: true, $ne: '', $regex: /[0-9]{7,}/ } },
+      { 'activityHistory.action': /whatsapp/i },
+      { 'activityHistory.notes': /whatsapp/i },
+    ],
+  },
+  {
+    status: { $nin: ['Unqualified', 'Do Not Contact'] },
+  },
+];
+
 export const getLeads = async (req: Request, res: Response): Promise<void> => {
   try {
     const page = Math.max(1, parseInt(req.query.page as string) || 1);
@@ -19,16 +72,8 @@ export const getLeads = async (req: Request, res: Response): Promise<void> => {
     if (status && status !== 'All') {
       if (status === 'Uncontacted') {
         query.status = { $in: ['New', 'Researching', 'Qualified'] };
-      } else if (status === 'Messaged') {
-        andConditions.push({
-          $or: [
-            { status: { $in: ['Contacted', 'Replied', 'Interested', 'Meeting Scheduled', 'Proposal Sent'] } },
-            { lastContactedDate: { $exists: true, $ne: null } },
-          ],
-        });
-        andConditions.push({
-          status: { $nin: ['Lost', 'Unqualified', 'Do Not Contact'] },
-        });
+      } else if (status === 'Messaged' || status === 'WhatsApp Follow Up') {
+        andConditions.push(...getWhatsAppFollowUpConditions());
       } else if (typeof status === 'string' && status.includes(',')) {
         query.status = { $in: status.split(',').map((s) => s.trim()) };
       } else {
@@ -65,16 +110,8 @@ export const getLeads = async (req: Request, res: Response): Promise<void> => {
             { lastContactedDate: null, updatedAt: { $lte: fourteenDaysAgo } },
           ],
         });
-      } else if (followUpFilter === 'contacted') {
-        andConditions.push({
-          $or: [
-            { status: { $in: ['Contacted', 'Replied', 'Interested', 'Meeting Scheduled', 'Proposal Sent'] } },
-            { lastContactedDate: { $exists: true, $ne: null } },
-          ],
-        });
-        andConditions.push({
-          status: { $nin: ['Lost', 'Unqualified', 'Do Not Contact'] },
-        });
+      } else if (followUpFilter === 'contacted' || followUpFilter === 'whatsapp_followup') {
+        andConditions.push(...getWhatsAppFollowUpConditions());
       }
     }
 
@@ -101,15 +138,7 @@ export const getLeads = async (req: Request, res: Response): Promise<void> => {
     if (search && String(search).trim().length > 0) {
       const term = String(search).trim();
       andConditions.push({
-        $or: [
-          { businessName: { $regex: term, $options: 'i' } },
-          { city: { $regex: term, $options: 'i' } },
-          { phone: { $regex: term, $options: 'i' } },
-          { email: { $regex: term, $options: 'i' } },
-          { industry: { $regex: term, $options: 'i' } },
-          { instagramUrl: { $regex: term, $options: 'i' } },
-          { notes: { $regex: term, $options: 'i' } },
-        ],
+        $or: buildSearchOrConditions(term),
       });
     }
 
@@ -575,6 +604,9 @@ export const recordFollowUp = async (req: AuthenticatedRequest, res: Response): 
 
     const now = new Date();
     lead.lastContactedDate = now;
+    if (['New', 'Researching', 'Qualified'].includes(lead.status)) {
+      lead.status = 'Contacted';
+    }
 
     if (touchType === 'touch2') {
       // Touch 2: 48-hour bump completed

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { Card } from '../../components/common/Card';
 import { Button } from '../../components/common/Button';
 import { Badge } from '../../components/common/Badge';
@@ -30,24 +30,38 @@ import { LeadDetailDrawer } from '../../components/leads/LeadDetailDrawer';
 import { formatNigerianWhatsAppNumber, getDisplayPhoneNumber } from '../../utils/phoneUtils';
 import { cleanInstagramHandle } from '../../utils/instagramUtils';
 
-type FollowUpTab = 'today' | 'overdue' | 'contacted' | 'upcoming' | 'unscheduled' | 'stale';
+type FollowUpTab = 'today' | 'overdue' | 'whatsapp' | 'upcoming' | 'unscheduled' | 'stale';
 
-const VALID_TABS: FollowUpTab[] = ['today', 'overdue', 'contacted', 'upcoming', 'unscheduled', 'stale'];
+interface FollowUpsPageProps {
+  defaultTab?: FollowUpTab;
+}
 
-export const FollowUpsPage: React.FC = () => {
+const VALID_TABS: FollowUpTab[] = ['today', 'overdue', 'whatsapp', 'upcoming', 'unscheduled', 'stale'];
+
+const normalizeTabParam = (param: string | null): FollowUpTab | null => {
+  if (!param) return null;
+  if (param === 'contacted' || param === 'whatsapp_followup') return 'whatsapp';
+  return VALID_TABS.includes(param as FollowUpTab) ? (param as FollowUpTab) : null;
+};
+
+export const FollowUpsPage: React.FC<FollowUpsPageProps> = ({ defaultTab }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialTabParam = searchParams.get('tab') as FollowUpTab | null;
-  const [activeTab, setActiveTab] = useState<FollowUpTab>(
-    initialTabParam && VALID_TABS.includes(initialTabParam) ? initialTabParam : 'today'
-  );
+  const initialTab = normalizeTabParam(searchParams.get('tab')) || defaultTab || 'today';
+
+  const [activeTab, setActiveTab] = useState<FollowUpTab>(initialTab);
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
   const [counts, setCounts] = useState({
     today: 0,
     overdue: 0,
-    contacted: 0,
+    whatsapp: 0,
     upcoming: 0,
     unscheduled: 0,
     stale: 0,
@@ -66,16 +80,35 @@ export const FollowUpsPage: React.FC = () => {
   const [nextDate, setNextDate] = useState('');
   const [submittingNote, setSubmittingNote] = useState(false);
 
-  // Sync tab if URL ?tab= changes
+  // Sync tab when URL or route changes
   useEffect(() => {
-    const param = searchParams.get('tab') as FollowUpTab | null;
-    if (param && VALID_TABS.includes(param) && param !== activeTab) {
-      setActiveTab(param);
+    const paramTab = normalizeTabParam(searchParams.get('tab'));
+    const nextTab = paramTab || defaultTab || (location.pathname === '/whatsapp-follow-up' ? 'whatsapp' : null);
+    if (nextTab && nextTab !== activeTab) {
+      setActiveTab(nextTab);
+      setPage(1);
     }
-  }, [searchParams]);
+  }, [searchParams, defaultTab, location.pathname]);
+
+  // Debounce live search inside the active tab
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPage(1);
+      setDebouncedSearch(searchQuery.trim());
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   const handleSelectTab = (tab: FollowUpTab) => {
     setActiveTab(tab);
+    setPage(1);
+    if (tab === 'whatsapp' && location.pathname === '/whatsapp-follow-up') {
+      return;
+    }
+    if (location.pathname === '/whatsapp-follow-up') {
+      navigate(`/follow-ups?tab=${tab}`);
+      return;
+    }
     setSearchParams({ tab }, { replace: true });
   };
 
@@ -83,30 +116,34 @@ export const FollowUpsPage: React.FC = () => {
     async (searchOverride?: string) => {
       try {
         setLoading(true);
-        const term = searchOverride !== undefined ? searchOverride : searchQuery;
+        const term = searchOverride !== undefined ? searchOverride.trim() : debouncedSearch;
+        const apiFilter = activeTab === 'whatsapp' ? 'whatsapp_followup' : activeTab;
         const res = await getLeads({
-          followUpFilter: activeTab,
-          limit: 50,
-          ...(term.trim() ? { search: term.trim() } : {}),
-          ...(activeTab === 'contacted' ? { sortBy: 'lastContactedDate', sortOrder: 'desc' } : {}),
+          followUpFilter: apiFilter,
+          page,
+          limit: 30,
+          ...(term ? { search: term } : {}),
+          ...(activeTab === 'whatsapp' ? { sortBy: 'lastContactedDate', sortOrder: 'desc' } : {}),
         });
         setLeads(res.data);
+        setTotalPages(res.pagination.totalPages);
+        setTotalItems(res.pagination.total);
       } catch {
         toast.error('Failed to load follow-ups');
       } finally {
         setLoading(false);
       }
     },
-    [activeTab, searchQuery]
+    [activeTab, page, debouncedSearch]
   );
 
   const fetchCounts = useCallback(async () => {
     try {
-      const [todayRes, overdueRes, contactedRes, upcomingRes, unscheduledRes, staleRes] =
+      const [todayRes, overdueRes, whatsappRes, upcomingRes, unscheduledRes, staleRes] =
         await Promise.all([
           getLeads({ followUpFilter: 'today', limit: 1 }),
           getLeads({ followUpFilter: 'overdue', limit: 1 }),
-          getLeads({ followUpFilter: 'contacted', limit: 1 }),
+          getLeads({ followUpFilter: 'whatsapp_followup', limit: 1 }),
           getLeads({ followUpFilter: 'upcoming', limit: 1 }),
           getLeads({ followUpFilter: 'unscheduled', limit: 1 }),
           getLeads({ followUpFilter: 'stale', limit: 1 }),
@@ -114,7 +151,7 @@ export const FollowUpsPage: React.FC = () => {
       setCounts({
         today: todayRes.pagination.total,
         overdue: overdueRes.pagination.total,
-        contacted: contactedRes.pagination.total,
+        whatsapp: whatsappRes.pagination.total,
         upcoming: upcomingRes.pagination.total,
         unscheduled: unscheduledRes.pagination.total,
         stale: staleRes.pagination.total,
@@ -126,12 +163,18 @@ export const FollowUpsPage: React.FC = () => {
 
   useEffect(() => {
     fetchTabLeads();
+  }, [fetchTabLeads]);
+
+  useEffect(() => {
     fetchCounts();
-  }, [activeTab]);
+  }, [activeTab, fetchCounts]);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    fetchTabLeads(searchQuery);
+    const trimmed = searchQuery.trim();
+    setPage(1);
+    setDebouncedSearch(trimmed);
+    fetchTabLeads(trimmed);
   };
 
   const handleStartFollowUpSprint = async (mode: 'due' | 'current' = 'due') => {
@@ -244,9 +287,13 @@ export const FollowUpsPage: React.FC = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-200">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 tracking-tight">Follow-ups & Contacted</h1>
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
+            {activeTab === 'whatsapp' ? 'WhatsApp Follow Up' : 'Follow-ups'}
+          </h1>
           <p className="text-xs text-slate-500">
-            Review WhatsApp & outreach contacts, view details, and send follow-ups
+            {activeTab === 'whatsapp'
+              ? `${totalItems} WhatsApp contact${totalItems === 1 ? '' : 's'} you already messaged`
+              : 'Review WhatsApp & outreach contacts, view details, and send follow-ups'}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -261,7 +308,7 @@ export const FollowUpsPage: React.FC = () => {
             </button>
           )}
 
-          {activeTab === 'contacted' && counts.today + counts.overdue === 0 && leads.length > 0 && (
+          {activeTab === 'whatsapp' && counts.today + counts.overdue === 0 && leads.length > 0 && (
             <button
               onClick={() => handleStartFollowUpSprint('current')}
               className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white text-xs font-bold shadow-xs flex items-center gap-1.5 transition-all"
@@ -325,20 +372,21 @@ export const FollowUpsPage: React.FC = () => {
         </button>
 
         <button
-          onClick={() => handleSelectTab('contacted')}
+          onClick={() => handleSelectTab('whatsapp')}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 ${
-            activeTab === 'contacted'
+            activeTab === 'whatsapp'
               ? 'bg-emerald-700 text-white shadow-sm'
               : 'bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50'
           }`}
         >
-          <span>💬 Contacted (All Sent)</span>
+          <MessageSquare className="w-3.5 h-3.5" />
+          <span>WhatsApp Follow Up</span>
           <span
             className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-              activeTab === 'contacted' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'
+              activeTab === 'whatsapp' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'
             }`}
           >
-            {counts.contacted}
+            {counts.whatsapp}
           </span>
         </button>
 
@@ -397,11 +445,15 @@ export const FollowUpsPage: React.FC = () => {
         </button>
       </div>
 
-      {/* Quick Search within Follow-ups / Contacted */}
+      {/* Quick Search within active tab */}
       <form onSubmit={handleSearch} className="flex gap-2">
-        <div className="flex-1 max-w-md">
+        <div className="flex-1 max-w-md relative">
           <Input
-            placeholder="Search contacted leads by name, phone, city, or note..."
+            placeholder={
+              activeTab === 'whatsapp'
+                ? 'Search WhatsApp contacts you messaged (name, phone, city)...'
+                : 'Search contacts by name, phone, city, or note...'
+            }
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             leftIcon={<Search className="w-4 h-4" />}
@@ -417,6 +469,8 @@ export const FollowUpsPage: React.FC = () => {
             size="md"
             onClick={() => {
               setSearchQuery('');
+              setPage(1);
+              setDebouncedSearch('');
               fetchTabLeads('');
             }}
           >
@@ -436,26 +490,32 @@ export const FollowUpsPage: React.FC = () => {
           <div className="py-16 text-center space-y-3">
             <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto" />
             <h3 className="text-sm font-semibold text-slate-800">
-              {activeTab === 'contacted' ? 'No contacted leads found' : 'No follow-ups in this queue'}
+              {activeTab === 'whatsapp'
+                ? debouncedSearch
+                  ? `No WhatsApp contacts matching "${debouncedSearch}"`
+                  : 'No WhatsApp follow-ups yet'
+                : 'No follow-ups in this queue'}
             </h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto">
               {activeTab === 'today'
-                ? 'All set for today! Newly messaged WhatsApp contacts are auto-scheduled for 48 hours ahead and appear under Contacted.'
+                ? 'All set for today! Newly messaged WhatsApp contacts are auto-scheduled for 48 hours ahead and appear under WhatsApp Follow Up.'
                 : activeTab === 'overdue'
                 ? 'Great job! Zero overdue prospect follow-ups.'
-                : activeTab === 'contacted'
-                ? 'Any WhatsApp, Instagram, or email lead you message will automatically appear here with full details.'
+                : activeTab === 'whatsapp'
+                ? debouncedSearch
+                  ? 'Try searching by business name, Nigerian phone number (e.g. 0803 or +234), city, or note.'
+                  : 'Any WhatsApp contact you message will automatically appear here with their full details.'
                 : 'No leads currently match this filter criteria.'}
             </p>
-            {activeTab !== 'contacted' && counts.contacted > 0 && (
+            {activeTab !== 'whatsapp' && counts.whatsapp > 0 && (
               <div className="pt-1">
                 <Button
                   variant="primary"
                   size="sm"
-                  onClick={() => handleSelectTab('contacted')}
+                  onClick={() => handleSelectTab('whatsapp')}
                   icon={<MessageSquare className="w-3.5 h-3.5" />}
                 >
-                  View Contacted Leads ({counts.contacted})
+                  WhatsApp Follow Up ({counts.whatsapp})
                 </Button>
               </div>
             )}
@@ -694,6 +754,33 @@ export const FollowUpsPage: React.FC = () => {
                 </div>
               );
             })}
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between border-t border-slate-200 pt-3 mt-2">
+                <p className="text-xs text-slate-500">
+                  Page <span className="font-semibold">{page}</span> of{' '}
+                  <span className="font-semibold">{totalPages}</span> ({totalItems} contacts)
+                </p>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    Previous
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  >
+                    Next
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </Card>
