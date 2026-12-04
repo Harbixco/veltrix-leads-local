@@ -10,6 +10,7 @@ interface StatCardProps {
     isPositive?: boolean;
   };
   highlight?: boolean;
+  onClick?: () => void;
 }
 
 export const StatCard: React.FC<StatCardProps> = ({
@@ -19,14 +20,16 @@ export const StatCard: React.FC<StatCardProps> = ({
   icon,
   trend,
   highlight = false,
+  onClick,
 }) => {
   return (
     <div
+      onClick={onClick}
       className={`rounded-xl border p-5 transition-all shadow-sm ${
         highlight
           ? 'bg-gradient-to-br from-brand-navy to-brand-navy-light text-white border-brand-navy'
           : 'bg-white border-slate-200/90 text-slate-900'
-      }`}
+      } ${onClick ? 'cursor-pointer hover:border-brand-orange/60 hover:shadow-md active:scale-[0.99]' : ''}`}
     >
       <div className="flex items-center justify-between">
         <p className={`text-xs font-semibold uppercase tracking-wider ${highlight ? 'text-slate-300' : 'text-slate-500'}`}>

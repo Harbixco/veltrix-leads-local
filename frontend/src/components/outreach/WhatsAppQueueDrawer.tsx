@@ -17,6 +17,10 @@ import {
   RotateCcw,
   Volume2,
   Zap,
+  Mail,
+  FileText,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Lead } from '../../types';
@@ -53,6 +57,7 @@ export const WhatsAppQueueDrawer: React.FC<WhatsAppQueueDrawerProps> = ({
   const [isCompleted, setIsCompleted] = useState(false);
   const [quickNote, setQuickNote] = useState('');
   const [loadingAI, setLoadingAI] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Timer while queue is active
@@ -143,6 +148,7 @@ Abiodun — Veltrix Hub`;
       const generated = generatePitchForLead(currentLead, pitchTone, trackedUrl);
       setCustomPitchText(generated);
       setQuickNote('');
+      setShowDetails(Boolean(currentLead.lastContactedDate || currentLead.notes));
     }
   }, [currentIndex, pitchTone, currentLead, generatePitchForLead]);
 
@@ -330,7 +336,7 @@ Abiodun — Veltrix Hub`;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/70 backdrop-blur-xs p-0 sm:p-4 transition-opacity animate-in fade-in duration-200">
-      <div className="relative w-full max-w-4xl bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[95vh] sm:max-h-[90vh] overflow-hidden">
+      <div className="relative w-full max-w-4xl bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] sm:max-h-[90vh] overflow-hidden">
         
         {/* Top Progress & Queue Header */}
         <div className="bg-slate-900 text-white px-5 py-3.5 border-b border-slate-800 flex flex-col gap-2.5 shrink-0">
@@ -524,7 +530,62 @@ Abiodun — Veltrix Hub`;
                     <Globe className="w-3.5 h-3.5 text-slate-400" />
                     <span>{currentLead.hasWebsite ? 'Has Website' : 'No Store Website'}</span>
                   </div>
+
+                  {/* Email */}
+                  {currentLead.email && (
+                    <div className="flex items-center gap-1 text-slate-600">
+                      <Mail className="w-3.5 h-3.5 text-slate-400" />
+                      <span>{currentLead.email}</span>
+                    </div>
+                  )}
+
+                  {/* Last Messaged indicator */}
+                  {currentLead.lastContactedDate && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-100/80 text-emerald-800 text-[10px] font-bold">
+                      <Clock className="w-3 h-3" />
+                      Messaged {new Date(currentLead.lastContactedDate).toLocaleDateString('en-NG')}
+                    </span>
+                  )}
                 </div>
+
+                {/* Expandable Notes & History Toggle */}
+                {(currentLead.notes || currentLead.address || (currentLead.activityHistory && currentLead.activityHistory.length > 0)) && (
+                  <div className="pt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowDetails((v) => !v)}
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 hover:text-slate-900"
+                    >
+                      <FileText className="w-3 h-3 text-brand-orange" />
+                      <span>{showDetails ? 'Hide Notes & Details' : 'Show Previous Notes & Details'}</span>
+                      {showDetails ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                    </button>
+
+                    {showDetails && (
+                      <div className="mt-2 p-2.5 rounded-lg bg-white border border-slate-200 text-[11px] text-slate-700 space-y-1.5">
+                        {currentLead.address && (
+                          <div>
+                            <strong className="text-slate-900">Address:</strong> {currentLead.address}
+                          </div>
+                        )}
+                        {currentLead.notes && (
+                          <div className="font-mono whitespace-pre-line bg-slate-50 p-2 rounded border border-slate-100">
+                            {currentLead.notes}
+                          </div>
+                        )}
+                        {currentLead.activityHistory && currentLead.activityHistory.length > 0 && (
+                          <div className="text-[10px] text-slate-500">
+                            <strong>Last Activity:</strong>{' '}
+                            {currentLead.activityHistory[currentLead.activityHistory.length - 1].action}
+                            {currentLead.activityHistory[currentLead.activityHistory.length - 1].notes
+                              ? ` — ${currentLead.activityHistory[currentLead.activityHistory.length - 1].notes}`
+                              : ''}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               {/* Badges / Scoring */}
@@ -548,10 +609,10 @@ Abiodun — Veltrix Hub`;
             <div className="space-y-2">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                 {/* Tone Switcher Tabs */}
-                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200 overflow-x-auto">
                   <button
                     onClick={() => setPitchTone('naija_friendly')}
-                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all shrink-0 ${
                       pitchTone === 'naija_friendly'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-500 hover:text-slate-800'
@@ -561,7 +622,7 @@ Abiodun — Veltrix Hub`;
                   </button>
                   <button
                     onClick={() => setPitchTone('roi_focused')}
-                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all shrink-0 ${
                       pitchTone === 'roi_focused'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-500 hover:text-slate-800'
@@ -571,7 +632,7 @@ Abiodun — Veltrix Hub`;
                   </button>
                   <button
                     onClick={() => setPitchTone('urgency_offer')}
-                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all ${
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-all shrink-0 ${
                       pitchTone === 'urgency_offer'
                         ? 'bg-white text-slate-900 shadow-xs'
                         : 'text-slate-500 hover:text-slate-800'

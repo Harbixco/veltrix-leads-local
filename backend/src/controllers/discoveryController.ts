@@ -60,8 +60,9 @@ export const importDiscoveredLead = async (
   res: Response
 ): Promise<void> => {
   try {
-    const item: DiscoveredBusiness = req.body;
+    const item: DiscoveredBusiness & { markContacted?: boolean; instagramUrl?: string } = req.body;
     const userName = req.user?.name || 'Veltrix Discovery Engine';
+    const markContacted = Boolean(item.markContacted);
 
     if (!item.businessName) {
       res.status(400).json({
@@ -71,15 +72,55 @@ export const importDiscoveredLead = async (
       return;
     }
 
+    // Derive Instagram URL if present in source/id
+    const igHandleMatch = item.source?.match(/@([a-zA-Z0-9._]+)/);
+    const derivedIgHandle = igHandleMatch
+      ? igHandleMatch[1]
+      : item.id?.startsWith('ig-')
+      ? item.id.replace('ig-', '')
+      : undefined;
+    const derivedInstagramUrl =
+      item.instagramUrl || (derivedIgHandle ? `https://instagram.com/${derivedIgHandle}` : undefined);
+
+    // Escape regex special characters for exact case-insensitive business name match
+    const escapedName = item.businessName.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
     // Check for existing lead by name or phone
     const existing = await Lead.findOne({
       $or: [
-        { businessName: new RegExp(`^${item.businessName.trim()}$`, 'i') },
+        { businessName: new RegExp(`^${escapedName}$`, 'i') },
         ...(item.phone ? [{ phone: item.phone.trim() }] : []),
       ],
     });
 
     if (existing) {
+      if (markContacted) {
+        if (['New', 'Researching', 'Qualified'].includes(existing.status)) {
+          const now = new Date();
+          existing.status = 'Contacted';
+          existing.lastContactedDate = now;
+          if (!existing.nextFollowUpDate || new Date(existing.nextFollowUpDate) <= now) {
+            existing.nextFollowUpDate = new Date(Date.now() + 48 * 60 * 60 * 1000);
+          }
+          if (!existing.instagramUrl && derivedInstagramUrl) {
+            existing.instagramUrl = derivedInstagramUrl;
+          }
+          existing.activityHistory.push({
+            action: 'Messaged via WhatsApp (Discovery)',
+            notes: `Opened WhatsApp directly from Discovery; marked Contacted and scheduled 48h follow-up.`,
+            user: userName,
+            timestamp: now,
+          });
+          await existing.save();
+        }
+        res.status(200).json({
+          success: true,
+          message: `"${existing.businessName}" recorded as Contacted in CRM`,
+          data: existing,
+        });
+        return;
+      }
+
       res.status(409).json({
         success: false,
         message: `Lead "${item.businessName}" is already registered in your CRM.`,
@@ -91,9 +132,31 @@ export const importDiscoveredLead = async (
     const qual = computeQualification({
       hasWebsite: item.hasWebsite,
       websiteUrl: item.websiteUrl,
+      instagramUrl: derivedInstagramUrl,
       phone: item.phone,
       industry: item.industry,
     });
+
+    const now = new Date();
+    const autoFollowUp = new Date(Date.now() + 48 * 60 * 60 * 1000);
+
+    const activityHistory: any[] = [
+      {
+        action: 'Discovered & Ingested',
+        notes: `Discovered in ${item.city} and imported by ${userName}.`,
+        user: userName,
+        timestamp: now,
+      },
+    ];
+
+    if (markContacted) {
+      activityHistory.push({
+        action: 'Messaged via WhatsApp (Discovery)',
+        notes: `Messaged directly via WhatsApp from Discovery. Auto-scheduled 48h follow-up for ${autoFollowUp.toLocaleDateString('en-NG')}.`,
+        user: userName,
+        timestamp: now,
+      });
+    }
 
     const newLead = new Lead({
       businessName: item.businessName.trim(),
@@ -105,8 +168,13 @@ export const importDiscoveredLead = async (
       phone: item.phone,
       websiteUrl: item.websiteUrl,
       hasWebsite: item.hasWebsite,
+      instagramUrl: derivedInstagramUrl,
       contactSource: `Discovery Engine (${item.source || 'Automated'})`,
-      status: 'New',
+      status: markContacted ? 'Contacted' : 'New',
+      ...(markContacted && {
+        lastContactedDate: now,
+        nextFollowUpDate: autoFollowUp,
+      }),
       qualification: {
         score: qual.score,
         priority: qual.priority,
@@ -114,21 +182,16 @@ export const importDiscoveredLead = async (
         reasons: qual.reasons,
       },
       recommendedPackage: qual.recommendedPackage,
-      activityHistory: [
-        {
-          action: 'Discovered & Ingested',
-          notes: `Discovered in ${item.city} and imported by ${userName}.`,
-          user: userName,
-          timestamp: new Date(),
-        },
-      ],
+      activityHistory,
     });
 
     await newLead.save();
 
     res.status(201).json({
       success: true,
-      message: `"${item.businessName}" successfully imported into your Leads CRM!`,
+      message: markContacted
+        ? `"${item.businessName}" saved & marked as Contacted for follow-up!`
+        : `"${item.businessName}" successfully imported into your Leads CRM!`,
       data: newLead,
     });
   } catch (error: any) {

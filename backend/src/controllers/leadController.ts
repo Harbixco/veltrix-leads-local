@@ -14,10 +14,21 @@ export const getLeads = async (req: Request, res: Response): Promise<void> => {
     const { search, status, city, industry, priority, recommendedPackage, minScore, followUpFilter, hasPhone } = req.query;
 
     const query: any = {};
+    const andConditions: any[] = [];
 
     if (status && status !== 'All') {
       if (status === 'Uncontacted') {
         query.status = { $in: ['New', 'Researching', 'Qualified'] };
+      } else if (status === 'Messaged') {
+        andConditions.push({
+          $or: [
+            { status: { $in: ['Contacted', 'Replied', 'Interested', 'Meeting Scheduled', 'Proposal Sent'] } },
+            { lastContactedDate: { $exists: true, $ne: null } },
+          ],
+        });
+        andConditions.push({
+          status: { $nin: ['Lost', 'Unqualified', 'Do Not Contact'] },
+        });
       } else if (typeof status === 'string' && status.includes(',')) {
         query.status = { $in: status.split(',').map((s) => s.trim()) };
       } else {
@@ -47,11 +58,23 @@ export const getLeads = async (req: Request, res: Response): Promise<void> => {
       } else if (followUpFilter === 'stale') {
         const fourteenDaysAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
         query.status = { $in: ['Contacted', 'Replied'] };
-        query.$or = [
-          { lastContactedDate: { $lte: fourteenDaysAgo } },
-          { lastContactedDate: { $exists: false }, updatedAt: { $lte: fourteenDaysAgo } },
-          { lastContactedDate: null, updatedAt: { $lte: fourteenDaysAgo } },
-        ];
+        andConditions.push({
+          $or: [
+            { lastContactedDate: { $lte: fourteenDaysAgo } },
+            { lastContactedDate: { $exists: false }, updatedAt: { $lte: fourteenDaysAgo } },
+            { lastContactedDate: null, updatedAt: { $lte: fourteenDaysAgo } },
+          ],
+        });
+      } else if (followUpFilter === 'contacted') {
+        andConditions.push({
+          $or: [
+            { status: { $in: ['Contacted', 'Replied', 'Interested', 'Meeting Scheduled', 'Proposal Sent'] } },
+            { lastContactedDate: { $exists: true, $ne: null } },
+          ],
+        });
+        andConditions.push({
+          status: { $nin: ['Lost', 'Unqualified', 'Do Not Contact'] },
+        });
       }
     }
 
@@ -77,18 +100,26 @@ export const getLeads = async (req: Request, res: Response): Promise<void> => {
 
     if (search && String(search).trim().length > 0) {
       const term = String(search).trim();
-      query.$or = [
-        { businessName: { $regex: term, $options: 'i' } },
-        { city: { $regex: term, $options: 'i' } },
-        { phone: { $regex: term, $options: 'i' } },
-        { email: { $regex: term, $options: 'i' } },
-        { industry: { $regex: term, $options: 'i' } },
-      ];
+      andConditions.push({
+        $or: [
+          { businessName: { $regex: term, $options: 'i' } },
+          { city: { $regex: term, $options: 'i' } },
+          { phone: { $regex: term, $options: 'i' } },
+          { email: { $regex: term, $options: 'i' } },
+          { industry: { $regex: term, $options: 'i' } },
+          { instagramUrl: { $regex: term, $options: 'i' } },
+          { notes: { $regex: term, $options: 'i' } },
+        ],
+      });
+    }
+
+    if (andConditions.length > 0) {
+      query.$and = andConditions;
     }
 
     const sortField = (req.query.sortBy as string) || 'createdAt';
     const sortOrder = req.query.sortOrder === 'asc' ? 1 : -1;
-    const sortObj: any = { [sortField]: sortOrder };
+    const sortObj: any = { [sortField]: sortOrder, updatedAt: -1 };
 
     const [leads, total] = await Promise.all([
       Lead.find(query).sort(sortObj).skip(skip).limit(limit),
@@ -305,6 +336,10 @@ export const updateLeadStatus = async (req: AuthenticatedRequest, res: Response)
           user: 'System Engine',
           timestamp: now,
         });
+      }
+    } else if (['Replied', 'Interested', 'Meeting Scheduled', 'Proposal Sent'].includes(status)) {
+      if (!lead.lastContactedDate) {
+        lead.lastContactedDate = new Date();
       }
     }
 

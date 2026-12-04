@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Badge } from '../common/Badge';
 import { Button } from '../common/Button';
@@ -12,31 +12,46 @@ import {
   Globe,
   MapPin,
   Calendar,
-  Sparkles,
-  ShoppingBag,
   Clock,
   CheckCircle2,
-  AlertCircle,
   Edit2,
   Save,
   MessageSquare,
-  FileText,
-  User,
   ExternalLink,
+  Copy,
+  Check,
+  Zap,
+  FileText,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import { Lead } from '../../types';
-import { addLeadNote, updateLead } from '../../services/leadService';
-import { formatNigerianWhatsAppNumber } from '../../utils/phoneUtils';
+import { Lead, LeadStatus } from '../../types';
+import { addLeadNote, updateLead, updateLeadStatus } from '../../services/leadService';
+import { formatNigerianWhatsAppNumber, getDisplayPhoneNumber } from '../../utils/phoneUtils';
 import { cleanInstagramHandle, getInstagramDMUrl, generateInstagramDMPitch } from '../../utils/instagramUtils';
 import { getBestDemoForLead } from '../../config/demoStores';
+import { FollowUpBumpModal } from '../followups/FollowUpBumpModal';
 
 interface LeadDetailDrawerProps {
   lead: Lead | null;
   isOpen: boolean;
   onClose: () => void;
-  onLeadUpdated: () => void;
+  onLeadUpdated: (updatedLead?: Lead) => void;
 }
+
+const PIPELINE_STATUSES: LeadStatus[] = [
+  'New',
+  'Researching',
+  'Qualified',
+  'Contacted',
+  'Replied',
+  'Interested',
+  'Meeting Scheduled',
+  'Proposal Sent',
+  'Won',
+  'Lost',
+  'Unqualified',
+  'Do Not Contact',
+];
 
 export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
   lead,
@@ -45,8 +60,11 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
   onLeadUpdated,
 }) => {
   const navigate = useNavigate();
+  const [currentLead, setCurrentLead] = useState<Lead | null>(lead);
   const [activeTab, setActiveTab] = useState<'profile' | 'qualification' | 'activity'>('profile');
   const [isEditing, setIsEditing] = useState(false);
+  const [isBumpOpen, setIsBumpOpen] = useState(false);
+  const [copiedPhone, setCopiedPhone] = useState(false);
   const [editForm, setEditForm] = useState({
     businessName: '',
     industry: '',
@@ -55,17 +73,25 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
     email: '',
     instagramUrl: '',
     websiteUrl: '',
+    address: '',
   });
 
   // Note form state
   const [noteText, setNoteText] = useState('');
   const [followUpDate, setFollowUpDate] = useState('');
   const [submittingNote, setSubmittingNote] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
 
-  if (!isOpen || !lead) return null;
+  useEffect(() => {
+    setCurrentLead(lead);
+    setIsEditing(false);
+    setActiveTab('profile');
+  }, [lead?._id, lead]);
 
-  const score = lead.qualification?.score || 0;
-  const breakdown = lead.qualification?.breakdown || {
+  if (!isOpen || !currentLead) return null;
+
+  const score = currentLead.qualification?.score || 0;
+  const breakdown = currentLead.qualification?.breakdown || {
     noStorePoints: 0,
     socialPresencePoints: 0,
     cataloguePoints: 0,
@@ -74,13 +100,14 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
 
   const handleStartEdit = () => {
     setEditForm({
-      businessName: lead.businessName,
-      industry: lead.industry,
-      city: lead.city,
-      phone: lead.phone || '',
-      email: lead.email || '',
-      instagramUrl: lead.instagramUrl || '',
-      websiteUrl: lead.websiteUrl || '',
+      businessName: currentLead.businessName,
+      industry: currentLead.industry,
+      city: currentLead.city,
+      phone: currentLead.phone || '',
+      email: currentLead.email || '',
+      instagramUrl: currentLead.instagramUrl || '',
+      websiteUrl: currentLead.websiteUrl || '',
+      address: currentLead.address || '',
     });
     setIsEditing(true);
   };
@@ -88,12 +115,41 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await updateLead(lead._id, editForm);
+      const updated = await updateLead(currentLead._id, editForm);
+      setCurrentLead(updated);
       toast.success('Lead updated successfully');
       setIsEditing(false);
-      onLeadUpdated();
+      onLeadUpdated(updated);
     } catch {
       toast.error('Failed to update lead');
+    }
+  };
+
+  const handleStatusChange = async (newStatus: string) => {
+    try {
+      setUpdatingStatus(true);
+      const updated = await updateLeadStatus(currentLead._id, newStatus);
+      setCurrentLead(updated);
+      toast.success(`Status updated to ${newStatus}`);
+      onLeadUpdated(updated);
+    } catch {
+      toast.error('Failed to update status');
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
+
+  const handleQuickReschedule = async (daysAhead: number) => {
+    try {
+      const targetDate = new Date();
+      targetDate.setDate(targetDate.getDate() + daysAhead);
+      const isoStr = targetDate.toISOString();
+      const updated = await addLeadNote(currentLead._id, `Follow-up rescheduled (+${daysAhead} days)`, isoStr);
+      setCurrentLead(updated);
+      toast.success(`Follow-up set for ${targetDate.toLocaleDateString('en-NG')}`);
+      onLeadUpdated(updated);
+    } catch {
+      toast.error('Failed to reschedule follow-up');
     }
   };
 
@@ -103,11 +159,12 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
 
     try {
       setSubmittingNote(true);
-      await addLeadNote(lead._id, noteText.trim(), followUpDate || undefined);
+      const updated = await addLeadNote(currentLead._id, noteText.trim(), followUpDate || undefined);
+      setCurrentLead(updated);
       toast.success('Activity note logged');
       setNoteText('');
       setFollowUpDate('');
-      onLeadUpdated();
+      onLeadUpdated(updated);
     } catch {
       toast.error('Failed to save note');
     } finally {
@@ -115,15 +172,39 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
     }
   };
 
+  const handleCopyPhone = () => {
+    if (!currentLead.phone) return;
+    navigator.clipboard.writeText(currentLead.phone);
+    setCopiedPhone(true);
+    toast.success('Phone number copied!');
+    setTimeout(() => setCopiedPhone(false), 1800);
+  };
+
+  const handleWhatsAppOpen = async () => {
+    if (['New', 'Researching', 'Qualified'].includes(currentLead.status)) {
+      try {
+        const updated = await updateLeadStatus(
+          currentLead._id,
+          'Contacted',
+          'Messaged via WhatsApp from Lead Details'
+        );
+        setCurrentLead(updated);
+        onLeadUpdated(updated);
+        toast.success(`Marked "${currentLead.businessName}" as Contacted (48h follow-up set)`);
+      } catch {
+        // non-blocking
+      }
+    }
+  };
+
   const handleOpenIGDM = async () => {
-    if (!lead) return;
-    const igHandle = cleanInstagramHandle(lead.instagramUrl || lead.businessName);
+    const igHandle = cleanInstagramHandle(currentLead.instagramUrl || currentLead.businessName);
     if (!igHandle) {
       toast.error('No Instagram handle found');
       return;
     }
-    const bestDemo = getBestDemoForLead(lead.industry, lead.businessName);
-    const igPitch = generateInstagramDMPitch(lead, bestDemo.url);
+    const bestDemo = getBestDemoForLead(currentLead.industry, currentLead.businessName);
+    const igPitch = generateInstagramDMPitch(currentLead, bestDemo.url);
     try {
       await navigator.clipboard.writeText(igPitch);
       toast.success(`📱 Pitch copied! Opening @${igHandle} Instagram DM...`);
@@ -131,36 +212,49 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
       toast.info(`Opening @${igHandle} Instagram DM...`);
     }
     window.open(getInstagramDMUrl(igHandle), '_blank', 'noopener,noreferrer');
+    if (['New', 'Researching', 'Qualified'].includes(currentLead.status)) {
+      try {
+        const updated = await updateLeadStatus(currentLead._id, 'Contacted', 'Pitched via Instagram DM');
+        setCurrentLead(updated);
+        onLeadUpdated(updated);
+      } catch {
+        // non-blocking
+      }
+    }
   };
 
-  const cleanPhone = formatNigerianWhatsAppNumber(lead.phone);
+  const cleanPhone = formatNigerianWhatsAppNumber(currentLead.phone);
+  const displayPhone = getDisplayPhoneNumber(currentLead.phone);
   const waUrl = cleanPhone ? `https://wa.me/${cleanPhone}` : null;
+  const sortedActivity = [...(currentLead.activityHistory || [])].reverse();
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-black/40 backdrop-blur-xs flex justify-end">
       <div className="w-full max-w-xl bg-white h-full shadow-2xl flex flex-col justify-between animate-in slide-in-from-right duration-200">
         {/* Top Header */}
         <div className="p-4 sm:p-6 border-b border-slate-200 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-lg">
-              {lead.businessName.charAt(0)}
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center font-bold text-lg shrink-0">
+              {currentLead.businessName.charAt(0)}
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg font-bold text-slate-900 leading-tight">{lead.businessName}</h2>
-                {lead.demoViewsCount && lead.demoViewsCount > 0 ? (
+                <h2 className="text-lg font-bold text-slate-900 leading-tight truncate">
+                  {currentLead.businessName}
+                </h2>
+                {currentLead.demoViewsCount && currentLead.demoViewsCount > 0 ? (
                   <span className="px-1.5 py-0.2 rounded-full text-[9px] font-extrabold bg-gradient-to-r from-amber-500 to-orange-500 text-white inline-flex items-center gap-0.5 shadow-2xs animate-pulse">
-                    🔥 Viewed Demo ({lead.demoViewsCount}x)
+                    🔥 Viewed Demo ({currentLead.demoViewsCount}x)
                   </span>
                 ) : null}
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {lead.industry} • {lead.city}, Nigeria
+              <p className="text-xs text-slate-500 mt-0.5 truncate">
+                {currentLead.industry} • {currentLead.city}, Nigeria
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               onClick={onClose}
               className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
@@ -203,37 +297,48 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
                 : 'border-transparent hover:text-slate-800'
             }`}
           >
-            Notes & Timeline ({lead.activityHistory?.length || 0})
+            Notes & Timeline ({currentLead.activityHistory?.length || 0})
           </button>
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-6 text-xs text-slate-700">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-xs text-slate-700">
           {activeTab === 'profile' && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               {/* Status and Package Highlights */}
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50">
-                  <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block mb-1">
+                  <label className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block mb-1.5">
                     Pipeline Status
-                  </span>
-                  <Badge variant="blue">{lead.status}</Badge>
+                  </label>
+                  <select
+                    value={currentLead.status}
+                    disabled={updatingStatus}
+                    onChange={(e) => handleStatusChange(e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
+                  >
+                    {PIPELINE_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
                 </div>
 
                 <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50">
-                  <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block mb-1">
+                  <span className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block mb-1.5">
                     Recommended Offer
                   </span>
                   <Badge
                     variant={
-                      lead.recommendedPackage === 'Growth Store'
+                      currentLead.recommendedPackage === 'Growth Store'
                         ? 'purple'
-                        : lead.recommendedPackage === 'Business Store'
+                        : currentLead.recommendedPackage === 'Business Store'
                         ? 'orange'
                         : 'blue'
                     }
                   >
-                    {lead.recommendedPackage}
+                    {currentLead.recommendedPackage}
                   </Badge>
                 </div>
               </div>
@@ -262,7 +367,7 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
                       onChange={(e) => setEditForm({ ...editForm, businessName: e.target.value })}
                     />
                     <Input
-                      label="Phone Number"
+                      label="Phone / WhatsApp Number"
                       value={editForm.phone}
                       onChange={(e) => setEditForm({ ...editForm, phone: e.target.value })}
                     />
@@ -276,6 +381,11 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
                       value={editForm.instagramUrl}
                       onChange={(e) => setEditForm({ ...editForm, instagramUrl: e.target.value })}
                     />
+                    <Input
+                      label="Address / District"
+                      value={editForm.address}
+                      onChange={(e) => setEditForm({ ...editForm, address: e.target.value })}
+                    />
                     <div className="flex justify-end gap-2 pt-2">
                       <Button variant="outline" size="sm" onClick={() => setIsEditing(false)}>
                         Cancel
@@ -287,40 +397,55 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
                   </form>
                 ) : (
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500 flex items-center gap-2">
-                        <Phone className="w-3.5 h-3.5 text-slate-400" /> Phone:
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500 flex items-center gap-2 shrink-0">
+                        <Phone className="w-3.5 h-3.5 text-slate-400" /> WhatsApp / Phone:
                       </span>
                       <div className="flex items-center gap-2 font-medium text-slate-900">
-                        <span>{lead.phone || 'Not available'}</span>
+                        <span className="font-mono">{displayPhone}</span>
+                        {currentLead.phone && (
+                          <button
+                            type="button"
+                            onClick={handleCopyPhone}
+                            className="p-1 rounded hover:bg-slate-100 text-slate-400 hover:text-slate-700"
+                            title="Copy phone number"
+                          >
+                            {copiedPhone ? (
+                              <Check className="w-3 h-3 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-3 h-3" />
+                            )}
+                          </button>
+                        )}
                         {waUrl && (
                           <a
                             href={waUrl}
                             target="_blank"
                             rel="noreferrer"
+                            onClick={handleWhatsAppOpen}
                             className="text-emerald-600 font-bold hover:underline"
                           >
-                            (WhatsApp)
+                            (Open Chat)
                           </a>
                         )}
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500 flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500 flex items-center gap-2 shrink-0">
                         <Mail className="w-3.5 h-3.5 text-slate-400" /> Email:
                       </span>
-                      <span className="font-medium text-slate-900">{lead.email || 'Not available'}</span>
+                      <span className="font-medium text-slate-900 truncate">{currentLead.email || 'Not available'}</span>
                     </div>
 
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500 flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500 flex items-center gap-2 shrink-0">
                         <Instagram className="w-3.5 h-3.5 text-pink-500" /> Instagram:
                       </span>
-                      {lead.instagramUrl ? (
+                      {currentLead.instagramUrl ? (
                         <div className="flex items-center gap-2">
                           <a
-                            href={lead.instagramUrl}
+                            href={currentLead.instagramUrl}
                             target="_blank"
                             rel="noreferrer"
                             className="font-medium text-pink-600 hover:underline flex items-center gap-1"
@@ -342,18 +467,18 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between">
-                      <span className="text-slate-500 flex items-center gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-500 flex items-center gap-2 shrink-0">
                         <Globe className="w-3.5 h-3.5 text-blue-500" /> Website:
                       </span>
-                      {lead.hasWebsite && lead.websiteUrl ? (
+                      {currentLead.hasWebsite && currentLead.websiteUrl ? (
                         <a
-                          href={lead.websiteUrl}
+                          href={currentLead.websiteUrl}
                           target="_blank"
                           rel="noreferrer"
-                          className="font-medium text-blue-600 hover:underline flex items-center gap-1"
+                          className="font-medium text-blue-600 hover:underline flex items-center gap-1 truncate max-w-[240px]"
                         >
-                          {lead.websiteUrl} <ExternalLink className="w-2.5 h-2.5" />
+                          {currentLead.websiteUrl} <ExternalLink className="w-2.5 h-2.5 shrink-0" />
                         </a>
                       ) : (
                         <span className="text-amber-700 font-semibold bg-amber-50 px-2 py-0.5 rounded">
@@ -361,30 +486,146 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
                         </span>
                       )}
                     </div>
+
+                    {(currentLead.address || currentLead.contactSource) && (
+                      <div className="flex items-start justify-between gap-2 pt-1 border-t border-slate-100">
+                        <span className="text-slate-500 flex items-center gap-2 shrink-0">
+                          <MapPin className="w-3.5 h-3.5 text-slate-400" /> Location / Source:
+                        </span>
+                        <span className="text-right text-slate-700">
+                          {currentLead.address || `${currentLead.city}, ${currentLead.state || 'Nigeria'}`}
+                          {currentLead.contactSource && (
+                            <span className="block text-[10px] text-slate-400 mt-0.5">
+                              {currentLead.contactSource}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
 
-              {/* Follow-up Status */}
-              <div className="rounded-xl border border-slate-200 p-4 space-y-2 bg-slate-50/70">
-                <span className="font-bold text-slate-900 text-xs uppercase tracking-wider block">
-                  Scheduled Follow-up
-                </span>
+              {/* Outreach & Follow-up Tracking */}
+              <div className="rounded-xl border border-slate-200 p-4 space-y-3 bg-slate-50/70">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-slate-600">
-                    <Calendar className="w-4 h-4 text-slate-400" />
-                    <span>
-                      {lead.nextFollowUpDate
-                        ? new Date(lead.nextFollowUpDate).toLocaleDateString('en-NG', {
-                            weekday: 'short',
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric',
-                          })
-                        : 'No follow-up scheduled yet'}
+                  <span className="font-bold text-slate-900 text-xs uppercase tracking-wider">
+                    Outreach & Follow-Up History
+                  </span>
+                  {currentLead.lastDemoViewedAt && (
+                    <span className="text-[10px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">
+                      Demo seen {new Date(currentLead.lastDemoViewedAt).toLocaleDateString('en-NG')}
                     </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="bg-white rounded-lg border border-slate-200/80 p-2.5">
+                    <span className="text-[10px] text-slate-400 uppercase font-bold block mb-1">
+                      Last Messaged
+                    </span>
+                    <div className="flex items-center gap-1.5 text-slate-800 font-semibold">
+                      <Clock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>
+                        {currentLead.lastContactedDate
+                          ? new Date(currentLead.lastContactedDate).toLocaleString('en-NG', {
+                              month: 'short',
+                              day: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })
+                          : 'Not messaged yet'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-lg border border-slate-200/80 p-2.5">
+                    <span className="text-[10px] text-slate-400 uppercase font-bold block mb-1">
+                      Scheduled Follow-Up
+                    </span>
+                    <div className="flex items-center gap-1.5 text-slate-800 font-semibold">
+                      <Calendar className="w-3.5 h-3.5 text-brand-orange shrink-0" />
+                      <span
+                        className={
+                          currentLead.nextFollowUpDate && new Date(currentLead.nextFollowUpDate) < new Date()
+                            ? 'text-rose-600 font-bold'
+                            : ''
+                        }
+                      >
+                        {currentLead.nextFollowUpDate
+                          ? new Date(currentLead.nextFollowUpDate).toLocaleDateString('en-NG', {
+                              weekday: 'short',
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                            })
+                          : 'None scheduled'}
+                      </span>
+                    </div>
                   </div>
                 </div>
+
+                {/* Quick Reschedule Pills */}
+                <div className="flex items-center justify-between gap-2 pt-1 flex-wrap">
+                  <span className="text-[11px] font-semibold text-slate-500">Quick Reschedule:</span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleQuickReschedule(1)}
+                      className="px-2 py-1 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-[11px]"
+                    >
+                      +1 Day
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickReschedule(3)}
+                      className="px-2 py-1 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-[11px]"
+                    >
+                      +3 Days
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleQuickReschedule(7)}
+                      className="px-2 py-1 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-semibold text-[11px]"
+                    >
+                      +1 Week
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Notes & Recent Activity Snapshot */}
+              <div className="rounded-xl border border-slate-200 p-4 space-y-2.5 bg-white">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-900 text-xs uppercase tracking-wider flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-slate-400" /> Notes & Latest Activity
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('activity')}
+                    className="text-brand-orange font-semibold hover:underline text-[11px]"
+                  >
+                    Add Note / View All ({sortedActivity.length})
+                  </button>
+                </div>
+
+                {currentLead.notes ? (
+                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/70 text-xs text-slate-700 whitespace-pre-line font-mono">
+                    {currentLead.notes}
+                  </div>
+                ) : sortedActivity.length > 0 ? (
+                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200/70 text-xs space-y-0.5">
+                    <div className="font-semibold text-slate-800">{sortedActivity[0].action}</div>
+                    {sortedActivity[0].notes && (
+                      <p className="text-slate-600">{sortedActivity[0].notes}</p>
+                    )}
+                    <span className="text-[10px] text-slate-400 block">
+                      {new Date(sortedActivity[0].timestamp).toLocaleString('en-NG')}
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-slate-400 italic">No conversation notes recorded yet.</p>
+                )}
               </div>
             </div>
           )}
@@ -410,8 +651,8 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
                   </span>
                   <span className="text-xl text-slate-400 font-bold">/ 100</span>
                 </div>
-                <Badge variant={lead.qualification?.priority === 'High' ? 'green' : 'orange'}>
-                  {lead.qualification?.priority || 'Standard'} Priority Prospect
+                <Badge variant={currentLead.qualification?.priority === 'High' ? 'green' : 'orange'}>
+                  {currentLead.qualification?.priority || 'Standard'} Priority Prospect
                 </Badge>
               </div>
 
@@ -444,13 +685,13 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
               </div>
 
               {/* Qualification Reasons */}
-              {lead.qualification?.reasons && lead.qualification.reasons.length > 0 && (
+              {currentLead.qualification?.reasons && currentLead.qualification.reasons.length > 0 && (
                 <div className="space-y-2">
                   <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider">
                     Audited Reasons & Signals
                   </h4>
                   <ul className="space-y-1.5 bg-slate-50 rounded-xl p-3 border border-slate-200">
-                    {lead.qualification.reasons.map((r, i) => (
+                    {currentLead.qualification.reasons.map((r, i) => (
                       <li key={i} className="flex items-start gap-2 text-slate-700">
                         <CheckCircle2 className="w-3.5 h-3.5 text-brand-orange shrink-0 mt-0.5" />
                         <span>{r}</span>
@@ -496,19 +737,19 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
               {/* Activity History Timeline */}
               <div className="space-y-3">
                 <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider">
-                  Timeline History
+                  Timeline History (Latest First)
                 </h4>
-                {!lead.activityHistory || lead.activityHistory.length === 0 ? (
+                {sortedActivity.length === 0 ? (
                   <p className="text-slate-400 italic">No activity recorded yet.</p>
                 ) : (
                   <div className="relative pl-6 space-y-4 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-                    {lead.activityHistory.map((act, idx) => (
+                    {sortedActivity.map((act, idx) => (
                       <div key={idx} className="relative">
                         <span className="absolute -left-6 top-1 w-2.5 h-2.5 rounded-full bg-brand-orange ring-4 ring-white" />
                         <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1">
-                          <div className="flex items-center justify-between">
+                          <div className="flex items-center justify-between gap-2">
                             <strong className="text-slate-900 font-bold">{act.action}</strong>
-                            <span className="text-[10px] text-slate-400">
+                            <span className="text-[10px] text-slate-400 shrink-0">
                               {new Date(act.timestamp).toLocaleString()}
                             </span>
                           </div>
@@ -525,44 +766,69 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
         </div>
 
         {/* Bottom Action Footer */}
-        <div className="p-3 sm:p-4 border-t border-slate-200 bg-slate-50 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2">
+        <div className="p-3 sm:p-4 border-t border-slate-200 bg-slate-50 flex flex-col gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            {waUrl && (
+              <button
+                type="button"
+                onClick={() => setIsBumpOpen(true)}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-500 transition-colors shadow-xs"
+                title="Send follow-up template on WhatsApp and log follow-up"
+              >
+                <Zap className="w-3.5 h-3.5 fill-white" />
+                <span>Send Follow-Up</span>
+              </button>
+            )}
+
             {waUrl && (
               <a
                 href={waUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 text-white font-semibold text-xs hover:bg-emerald-700 transition-colors"
+                onClick={handleWhatsAppOpen}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 font-semibold text-xs hover:bg-emerald-100 transition-colors"
+                title="Open direct WhatsApp chat"
               >
                 <MessageSquare className="w-3.5 h-3.5" />
-                <span>WhatsApp</span>
+                <span>WhatsApp Chat</span>
               </a>
             )}
 
-            {lead.instagramUrl && (
+            {currentLead.instagramUrl && (
               <button
                 type="button"
                 onClick={handleOpenIGDM}
-                className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-gradient-to-r from-pink-500 to-purple-600 text-white font-semibold text-xs hover:from-pink-600 transition-colors shadow-2xs"
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-gradient-to-r from-pink-500 to-purple-600 text-white font-semibold text-xs hover:from-pink-600 transition-colors shadow-2xs"
                 title="Copy pitch and open Instagram DM"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Instagram DM</span>
+                <span>IG DM</span>
               </button>
             )}
           </div>
 
           <Button
-            variant="primary"
-            size="md"
-            className="w-full sm:w-auto justify-center"
-            onClick={() => navigate(`/outreach?leadId=${lead._id}`)}
+            variant="outline"
+            size="sm"
+            className="w-full justify-center"
+            onClick={() => navigate(`/outreach?leadId=${currentLead._id}`)}
             icon={<Send className="w-3.5 h-3.5" />}
           >
             Open in Outreach Studio
           </Button>
         </div>
       </div>
+
+      {/* Integrated 1-Click Follow-Up Bump Modal */}
+      <FollowUpBumpModal
+        isOpen={isBumpOpen}
+        lead={currentLead}
+        onClose={() => setIsBumpOpen(false)}
+        onFollowUpComplete={(updatedLead) => {
+          if (updatedLead) setCurrentLead(updatedLead);
+          onLeadUpdated(updatedLead);
+        }}
+      />
     </div>
   );
 };

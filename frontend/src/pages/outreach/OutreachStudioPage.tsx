@@ -10,11 +10,12 @@ import {
   Check,
   ExternalLink,
   ShieldCheck,
-  UserCheck,
   CheckCircle2,
   Zap,
   Sparkles,
-  RotateCw,
+  Eye,
+  Clock,
+  Calendar,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useSearchParams } from 'react-router-dom';
@@ -28,6 +29,8 @@ import {
 } from '../../services/leadService';
 import { Lead } from '../../types';
 import { WhatsAppQueueDrawer } from '../../components/outreach/WhatsAppQueueDrawer';
+import { LeadDetailDrawer } from '../../components/leads/LeadDetailDrawer';
+import { FollowUpBumpModal } from '../../components/followups/FollowUpBumpModal';
 import { formatNigerianWhatsAppNumber } from '../../utils/phoneUtils';
 import { cleanInstagramHandle, getInstagramDMUrl } from '../../utils/instagramUtils';
 import { DEMO_STORES, getBestDemoForLead, DemoStore } from '../../config/demoStores';
@@ -37,6 +40,7 @@ export const OutreachStudioPage: React.FC = () => {
   const urlLeadId = searchParams.get('leadId');
 
   const [channel, setChannel] = useState<'Email' | 'WhatsApp' | 'Instagram DM'>('WhatsApp');
+  const [leadFilter, setLeadFilter] = useState<'all' | 'uncontacted' | 'contacted'>('all');
   const [leads, setLeads] = useState<Lead[]>([]);
   const [selectedLeadId, setSelectedLeadId] = useState<string>('');
   const [selectedDemo, setSelectedDemo] = useState<DemoStore>(DEMO_STORES[0]);
@@ -44,6 +48,8 @@ export const OutreachStudioPage: React.FC = () => {
   const [markingContacted, setMarkingContacted] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [isQueueOpen, setIsQueueOpen] = useState(false);
+  const [detailLead, setDetailLead] = useState<Lead | null>(null);
+  const [bumpLead, setBumpLead] = useState<Lead | null>(null);
 
   // AI Pitch Generator State
   const [generatingAI, setGeneratingAI] = useState(false);
@@ -55,7 +61,16 @@ export const OutreachStudioPage: React.FC = () => {
   useEffect(() => {
     const loadLeads = async () => {
       try {
-        const res = await getLeads({ limit: 100 });
+        const params: any = { limit: 100 };
+        if (leadFilter === 'uncontacted') {
+          params.status = 'Uncontacted';
+        } else if (leadFilter === 'contacted') {
+          params.followUpFilter = 'contacted';
+          params.sortBy = 'lastContactedDate';
+          params.sortOrder = 'desc';
+        }
+
+        const res = await getLeads(params);
         let allLeads = res.data;
         if (urlLeadId) {
           const found = allLeads.find((l) => l._id === urlLeadId);
@@ -70,7 +85,7 @@ export const OutreachStudioPage: React.FC = () => {
             }
           }
           setSelectedLeadId(urlLeadId);
-        } else if (allLeads.length > 0) {
+        } else if (allLeads.length > 0 && !allLeads.some((l) => l._id === selectedLeadId)) {
           setSelectedLeadId(allLeads[0]._id);
         }
         setLeads(allLeads);
@@ -79,7 +94,7 @@ export const OutreachStudioPage: React.FC = () => {
       }
     };
     loadLeads();
-  }, [urlLeadId]);
+  }, [urlLeadId, leadFilter]);
 
   const selectedLead = leads.find((l) => l._id === selectedLeadId) || leads[0];
 
@@ -204,11 +219,9 @@ Website: https://veltrixhub.ng`;
 
     // Auto mark as contacted
     try {
-      await updateLeadStatus(selectedLead._id, 'Contacted');
+      const updated = await updateLeadStatus(selectedLead._id, 'Contacted');
       toast.success('Opened WhatsApp & updated status to Contacted');
-      setLeads((prev) =>
-        prev.map((l) => (l._id === selectedLead._id ? { ...l, status: 'Contacted' } : l))
-      );
+      setLeads((prev) => prev.map((l) => (l._id === selectedLead._id ? updated : l)));
     } catch {
       // ignore
     }
@@ -232,10 +245,8 @@ Website: https://veltrixhub.ng`;
     window.open(getInstagramDMUrl(igHandle), '_blank', 'noopener,noreferrer');
 
     try {
-      await updateLeadStatus(selectedLead._id, 'Contacted', 'Pitched via Instagram DM');
-      setLeads((prev) =>
-        prev.map((l) => (l._id === selectedLead._id ? { ...l, status: 'Contacted' } : l))
-      );
+      const updated = await updateLeadStatus(selectedLead._id, 'Contacted', 'Pitched via Instagram DM');
+      setLeads((prev) => prev.map((l) => (l._id === selectedLead._id ? updated : l)));
     } catch {
       // ignore
     }
@@ -251,15 +262,13 @@ Website: https://veltrixhub.ng`;
     try {
       setSendingEmail(true);
       const subject = `Professional Online Store Proposal for ${selectedLead.businessName}`;
-      await sendLeadEmail({
+      const res = await sendLeadEmail({
         leadId: selectedLead._id,
         subject,
         body: currentPitchText,
       });
       toast.success(`Proposal email sent to ${selectedLead.email}!`);
-      setLeads((prev) =>
-        prev.map((l) => (l._id === selectedLead._id ? { ...l, status: 'Contacted' } : l))
-      );
+      setLeads((prev) => prev.map((l) => (l._id === selectedLead._id ? res.data : l)));
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to send email');
     } finally {
@@ -271,11 +280,9 @@ Website: https://veltrixhub.ng`;
     if (!selectedLead) return;
     try {
       setMarkingContacted(true);
-      await updateLeadStatus(selectedLead._id, 'Contacted');
+      const updated = await updateLeadStatus(selectedLead._id, 'Contacted');
       toast.success(`Marked "${selectedLead.businessName}" as Contacted`);
-      setLeads((prev) =>
-        prev.map((l) => (l._id === selectedLead._id ? { ...l, status: 'Contacted' } : l))
-      );
+      setLeads((prev) => prev.map((l) => (l._id === selectedLead._id ? updated : l)));
     } catch (err) {
       toast.error('Failed to update status');
     } finally {
@@ -327,39 +334,128 @@ Website: https://veltrixhub.ng`;
         <Card title="Target Lead & Personalization" description="Select a lead to personalize message variables">
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                Select Prospective Lead
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1.5 flex-wrap">
+                <label className="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                  Select Prospective Lead
+                </label>
+                <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200 text-[11px]">
+                  {(
+                    [
+                      { id: 'all', label: 'All' },
+                      { id: 'uncontacted', label: 'Uncontacted' },
+                      { id: 'contacted', label: 'Already Contacted' },
+                    ] as const
+                  ).map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setLeadFilter(tab.id)}
+                      className={`px-2 py-0.5 rounded-md font-semibold transition-all ${
+                        leadFilter === tab.id
+                          ? 'bg-white text-slate-900 shadow-2xs'
+                          : 'text-slate-500 hover:text-slate-900'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
               <select
                 value={selectedLeadId}
                 onChange={(e) => setSelectedLeadId(e.target.value)}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:ring-1 focus:ring-slate-900"
               >
-                {leads.map((l) => (
-                  <option key={l._id} value={l._id}>
-                    {l.businessName} — {l.city} ({l.qualification?.score || 0} pts) • {l.status}
-                  </option>
-                ))}
+                {leads.length === 0 ? (
+                  <option value="">No leads match this filter</option>
+                ) : (
+                  leads.map((l) => (
+                    <option key={l._id} value={l._id}>
+                      {l.businessName} — {l.city} ({l.qualification?.score || 0} pts) • {l.status}
+                    </option>
+                  ))
+                )}
               </select>
             </div>
 
             {selectedLead && (
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2 text-xs">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-800">{selectedLead.businessName}</span>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setDetailLead(selectedLead)}
+                    className="font-bold text-sm text-slate-900 hover:text-brand-orange text-left transition-colors"
+                  >
+                    {selectedLead.businessName}
+                  </button>
                   <Badge variant="blue">{selectedLead.status}</Badge>
                 </div>
                 <div className="text-slate-600">
                   <span>Industry: </span>
-                  <strong className="text-slate-900">{selectedLead.industry}</strong>
+                  <strong className="text-slate-900">{selectedLead.industry}</strong> •{' '}
+                  <strong className="text-slate-900">{selectedLead.city}</strong>
                 </div>
                 <div className="text-slate-600">
                   <span>Matched Package: </span>
                   <strong className="text-slate-900">{selectedLead.recommendedPackage}</strong>
                 </div>
-                <div className="text-slate-600">
-                  <span>Contact: </span>
-                  <strong className="text-slate-900">{selectedLead.phone || 'No phone'}</strong>
+                <div className="text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span>
+                    Phone: <strong className="font-mono text-slate-900">{selectedLead.phone || 'None'}</strong>
+                  </span>
+                  {selectedLead.email && (
+                    <span>
+                      Email: <strong className="text-slate-900">{selectedLead.email}</strong>
+                    </span>
+                  )}
+                  {selectedLead.instagramUrl && (
+                    <a
+                      href={selectedLead.instagramUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-pink-600 font-semibold hover:underline inline-flex items-center gap-0.5"
+                    >
+                      Instagram <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                  )}
+                </div>
+
+                {(selectedLead.lastContactedDate || selectedLead.nextFollowUpDate) && (
+                  <div className="pt-2 border-t border-slate-200/70 flex flex-wrap items-center gap-3 text-[11px]">
+                    {selectedLead.lastContactedDate && (
+                      <span className="text-emerald-700 font-semibold flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        Messaged {new Date(selectedLead.lastContactedDate).toLocaleDateString('en-NG')}
+                      </span>
+                    )}
+                    {selectedLead.nextFollowUpDate && (
+                      <span className="text-slate-700 font-semibold flex items-center gap-1">
+                        <Calendar className="w-3 h-3 text-brand-orange" />
+                        Follow-up {new Date(selectedLead.nextFollowUpDate).toLocaleDateString('en-NG')}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div className="pt-2 border-t border-slate-200/70 flex items-center gap-2 flex-wrap">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setDetailLead(selectedLead)}
+                    icon={<Eye className="w-3 h-3" />}
+                  >
+                    View Full Details
+                  </Button>
+                  {selectedLead.phone && (
+                    <button
+                      type="button"
+                      onClick={() => setBumpLead(selectedLead)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-500 transition-colors"
+                    >
+                      <MessageSquare className="w-3 h-3 fill-white" />
+                      <span>Follow-Up Bump</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -581,6 +677,31 @@ Website: https://veltrixhub.ng`;
           setLeads((prev) =>
             prev.map((l) => (l._id === leadId ? { ...l, status: newStatus as any } : l))
           );
+        }}
+      />
+
+      {/* Full Lead Detail Drawer */}
+      <LeadDetailDrawer
+        lead={detailLead}
+        isOpen={Boolean(detailLead)}
+        onClose={() => setDetailLead(null)}
+        onLeadUpdated={(updated) => {
+          if (updated) {
+            setDetailLead(updated);
+            setLeads((prev) => prev.map((l) => (l._id === updated._id ? updated : l)));
+          }
+        }}
+      />
+
+      {/* Follow-Up Bump Modal */}
+      <FollowUpBumpModal
+        isOpen={Boolean(bumpLead)}
+        lead={bumpLead}
+        onClose={() => setBumpLead(null)}
+        onFollowUpComplete={(updated) => {
+          if (updated) {
+            setLeads((prev) => prev.map((l) => (l._id === updated._id ? updated : l)));
+          }
         }}
       />
     </div>

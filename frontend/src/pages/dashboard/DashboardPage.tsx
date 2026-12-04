@@ -26,10 +26,12 @@ import {
   getProspectingStatus,
   triggerMorningProspecting,
   triggerDailyDigestNow,
+  getLeadById,
   ProspectingStatus,
 } from '../../services/leadService';
 import { DashboardMetrics, Lead } from '../../types';
 import { WhatsAppQueueDrawer } from '../../components/outreach/WhatsAppQueueDrawer';
+import { LeadDetailDrawer } from '../../components/leads/LeadDetailDrawer';
 
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
@@ -55,6 +57,16 @@ export const DashboardPage: React.FC = () => {
   const [isQueueOpen, setIsQueueOpen] = useState(false);
   const [selectedTargetIndex, setSelectedTargetIndex] = useState<number>(0);
   const [sendingDigest, setSendingDigest] = useState(false);
+  const [detailLead, setDetailLead] = useState<Lead | null>(null);
+
+  const handleOpenActivityLead = async (leadId: string) => {
+    try {
+      const lead = await getLeadById(leadId);
+      setDetailLead(lead);
+    } catch {
+      toast.error('Could not load lead details');
+    }
+  };
 
   const handleSendDigest = async () => {
     try {
@@ -268,18 +280,22 @@ export const DashboardPage: React.FC = () => {
           title="Total Leads"
           value={metrics.totalLeads}
           icon={<Users className="w-5 h-5 text-brand-royal" />}
+          onClick={() => navigate('/leads')}
         />
 
         <StatCard
           title="High Priority"
           value={metrics.qualifiedLeads}
           icon={<Target className="w-5 h-5 text-emerald-600" />}
+          onClick={() => navigate('/leads?status=Qualified')}
         />
 
         <StatCard
           title="Contacted"
           value={metrics.contactedLeads}
+          subtitle="Tap to view & follow up"
           icon={<Send className="w-5 h-5 text-blue-500" />}
+          onClick={() => navigate('/follow-ups?tab=contacted')}
         />
 
         <StatCard
@@ -287,6 +303,7 @@ export const DashboardPage: React.FC = () => {
           value={metrics.convertedClients}
           highlight={true}
           icon={<CheckCircle2 className="w-5 h-5 text-emerald-600" />}
+          onClick={() => navigate('/leads?status=Won')}
         />
       </div>
 
@@ -318,8 +335,18 @@ export const DashboardPage: React.FC = () => {
               </Button>
             </div>
           ) : (
-            <div className="py-6 text-center text-slate-400 text-xs">
-              No follow-ups pending right now.
+            <div className="py-6 text-center space-y-2.5">
+              <p className="text-slate-400 text-xs">No follow-ups due today.</p>
+              {metrics.contactedLeads > 0 && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => navigate('/follow-ups?tab=contacted')}
+                  icon={<ArrowRight className="w-3.5 h-3.5" />}
+                >
+                  View Contacted Leads ({metrics.contactedLeads})
+                </Button>
+              )}
             </div>
           )}
         </Card>
@@ -328,15 +355,22 @@ export const DashboardPage: React.FC = () => {
           {metrics.recentActivity && metrics.recentActivity.length > 0 ? (
             <div className="divide-y divide-slate-100 max-h-56 overflow-y-auto">
               {metrics.recentActivity.slice(0, 5).map((act, idx) => (
-                <div key={idx} className="py-2.5 flex items-center justify-between text-xs">
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => handleOpenActivityLead(act.id)}
+                  className="w-full py-2.5 flex items-center justify-between text-xs text-left hover:bg-slate-50 px-1.5 -mx-1.5 rounded-lg transition-colors"
+                >
                   <div>
-                    <span className="font-semibold text-slate-800">{act.leadName}</span>
+                    <span className="font-semibold text-slate-800 hover:text-brand-orange">
+                      {act.leadName}
+                    </span>
                     <p className="text-slate-500 text-[11px]">{act.action}</p>
                   </div>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-slate-400 shrink-0">
                     {new Date(act.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           ) : (
@@ -346,6 +380,17 @@ export const DashboardPage: React.FC = () => {
           )}
         </Card>
       </div>
+
+      {/* Lead Detail Drawer (from Recent Activity) */}
+      <LeadDetailDrawer
+        lead={detailLead}
+        isOpen={Boolean(detailLead)}
+        onClose={() => setDetailLead(null)}
+        onLeadUpdated={(updated) => {
+          if (updated) setDetailLead(updated);
+          fetchMetrics();
+        }}
+      />
 
       {/* WhatsApp Queue Drawer preloaded with today's ingested batch */}
       <WhatsAppQueueDrawer

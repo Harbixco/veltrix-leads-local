@@ -11,6 +11,7 @@ import {
   DiscoveredLeadItem,
 } from '../../services/leadService';
 import { TARGET_LOCATION_GROUPS } from '../../config/nigerianLocations';
+import { formatNigerianWhatsAppNumber } from '../../utils/phoneUtils';
 
 export const DiscoveryPage: React.FC = () => {
   const [engine, setEngine] = useState<'google' | 'instagram'>('google');
@@ -96,6 +97,18 @@ export const DiscoveryPage: React.FC = () => {
       toast.error(err.response?.data?.message || 'Failed to import lead');
     } finally {
       setImportingId(null);
+    }
+  };
+
+  const handleDiscoveryWhatsApp = async (biz: DiscoveredLeadItem) => {
+    try {
+      await importDiscoveredLead(biz, { markContacted: true });
+      setResults((prev) =>
+        prev.map((item) => (item.id === biz.id ? { ...item, isAlreadyInCrm: true } : item))
+      );
+      toast.success(`Saved "${biz.businessName}" as Contacted for follow-up`);
+    } catch {
+      // non-blocking
     }
   };
 
@@ -302,7 +315,7 @@ export const DiscoveryPage: React.FC = () => {
             {/* 1. Mobile Cards View (< md) */}
             <div className="space-y-3 block md:hidden">
               {results.map((biz) => {
-                const phoneFormatted = biz.phone ? biz.phone.replace(/[^0-9]/g, '') : '';
+                const phoneFormatted = formatNigerianWhatsAppNumber(biz.phone) || (biz.phone ? biz.phone.replace(/[^0-9]/g, '') : '');
                 const waUrl = phoneFormatted ? `https://wa.me/${phoneFormatted}` : null;
                 const igHandleMatch = biz.source?.match(/@([a-zA-Z0-9._]+)/);
                 const igHandle = igHandleMatch
@@ -347,6 +360,7 @@ export const DiscoveryPage: React.FC = () => {
                               href={waUrl}
                               target="_blank"
                               rel="noopener noreferrer"
+                              onClick={() => handleDiscoveryWhatsApp(biz)}
                               className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[10px] border border-emerald-200"
                             >
                               WhatsApp
@@ -407,7 +421,7 @@ export const DiscoveryPage: React.FC = () => {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {results.map((biz) => {
-                    const phoneFormatted = biz.phone ? biz.phone.replace(/[^0-9]/g, '') : '';
+                    const phoneFormatted = formatNigerianWhatsAppNumber(biz.phone) || (biz.phone ? biz.phone.replace(/[^0-9]/g, '') : '');
                     const waUrl = phoneFormatted ? `https://wa.me/${phoneFormatted}` : null;
 
                     const igHandleMatch = biz.source?.match(/@([a-zA-Z0-9._]+)/);
@@ -447,6 +461,7 @@ export const DiscoveryPage: React.FC = () => {
                                   href={waUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
+                                  onClick={() => handleDiscoveryWhatsApp(biz)}
                                   className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 font-semibold hover:underline"
                                 >
                                   WhatsApp

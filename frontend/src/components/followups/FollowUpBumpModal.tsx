@@ -25,7 +25,7 @@ interface FollowUpBumpModalProps {
   isOpen: boolean;
   onClose: () => void;
   lead: Lead | null;
-  onFollowUpComplete: () => void;
+  onFollowUpComplete: (updatedLead?: Lead) => void;
 }
 
 type TouchType = 'touch2' | 'touch3' | 'flash_offer' | 'custom';
@@ -120,7 +120,7 @@ export const FollowUpBumpModal: React.FC<FollowUpBumpModalProps> = ({
 
       // 2. Persist follow-up completion & auto-schedule next touchpoint
       const notePayload = customNote.trim() || undefined;
-      await recordFollowUp(lead._id, {
+      const updatedLead = await recordFollowUp(lead._id, {
         touchType,
         notes: notePayload,
         autoScheduleNext: touchType === 'touch2' ? autoScheduleNext : false,
@@ -132,7 +132,7 @@ export const FollowUpBumpModal: React.FC<FollowUpBumpModalProps> = ({
           : `Follow-up logged successfully!`;
 
       toast.success(nextMessage);
-      onFollowUpComplete();
+      onFollowUpComplete(updatedLead);
       onClose();
     } catch (err: any) {
       toast.error(err.response?.data?.message || 'Failed to record follow-up');
@@ -344,7 +344,7 @@ export const FollowUpBumpModal: React.FC<FollowUpBumpModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="bg-slate-50 border-t border-slate-200 px-5 py-3.5 flex items-center justify-between gap-3">
+        <div className="bg-slate-50 border-t border-slate-200 px-4 sm:px-5 py-3.5 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
           <button
             type="button"
             onClick={() => handleDispatch(false)}
@@ -355,7 +355,7 @@ export const FollowUpBumpModal: React.FC<FollowUpBumpModalProps> = ({
             Log Completed Only
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {lead.instagramUrl && (
               <button
                 type="button"
@@ -371,7 +371,7 @@ export const FollowUpBumpModal: React.FC<FollowUpBumpModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors"
+              className="px-3 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 transition-colors"
             >
               Cancel
             </button>
@@ -379,7 +379,7 @@ export const FollowUpBumpModal: React.FC<FollowUpBumpModalProps> = ({
               type="button"
               onClick={() => handleDispatch(true)}
               disabled={submitting || !waPhone}
-              className="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center gap-2 transition-all disabled:opacity-50"
+              className="flex-1 sm:flex-initial px-4 sm:px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white text-xs font-bold shadow-md shadow-emerald-600/20 flex items-center justify-center gap-2 transition-all disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5 fill-white" />
               <span>{submitting ? 'Dispatching...' : 'Send WhatsApp Bump & Save'}</span>

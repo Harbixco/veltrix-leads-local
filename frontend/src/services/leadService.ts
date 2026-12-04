@@ -12,7 +12,7 @@ export interface LeadFilterParams {
   recommendedPackage?: string;
   minScore?: number;
   hasPhone?: boolean | string;
-  followUpFilter?: 'today' | 'overdue' | 'upcoming' | 'unscheduled' | 'stale';
+  followUpFilter?: 'today' | 'overdue' | 'upcoming' | 'unscheduled' | 'stale' | 'contacted';
   sortBy?: string;
   sortOrder?: 'asc' | 'desc';
 }
@@ -148,8 +148,14 @@ export const searchDiscovery = async (params: {
   return response.data;
 };
 
-export const importDiscoveredLead = async (business: DiscoveredLeadItem): Promise<Lead> => {
-  const response = await api.post('/discovery/import', business);
+export const importDiscoveredLead = async (
+  business: DiscoveredLeadItem,
+  options?: { markContacted?: boolean }
+): Promise<Lead> => {
+  const response = await api.post('/discovery/import', {
+    ...business,
+    ...(options?.markContacted ? { markContacted: true } : {}),
+  });
   return response.data.data;
 };
 
