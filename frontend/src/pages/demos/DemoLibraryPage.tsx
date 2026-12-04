@@ -181,7 +181,7 @@ export const DemoLibraryPage: React.FC = () => {
                   rel="noreferrer"
                   className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition-colors"
                 >
-                  <span>Open Live Demo</span>
+                  <span>Open Live Demo!</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
 
