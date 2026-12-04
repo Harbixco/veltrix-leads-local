@@ -77,7 +77,6 @@ export interface Lead {
 
 export interface AnalyticsBreakdown {
   totalLeads: number;
-  totalPipelineValue: number;
   industries: Array<{
     industry: string;
     count: number;
@@ -123,7 +122,6 @@ export interface DashboardMetrics {
   proposalsSent: number;
   convertedClients: number;
   conversionRate: number;
-  estimatedPipelineValue: number;
   followUpsDue: number;
   recentActivity: Array<{
     id: string;

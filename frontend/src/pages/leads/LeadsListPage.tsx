@@ -18,8 +18,6 @@ import {
   RefreshCw,
   X,
   Sparkles,
-  LayoutList,
-  Kanban,
   UploadCloud,
   Eye,
   Zap,
@@ -37,7 +35,6 @@ import {
 import { Lead } from '../../types';
 import { LeadDetailDrawer } from '../../components/leads/LeadDetailDrawer';
 import { CsvImportModal } from '../../components/leads/CsvImportModal';
-import { LeadKanbanBoard } from '../../components/leads/LeadKanbanBoard';
 import { WhatsAppQueueDrawer } from '../../components/outreach/WhatsAppQueueDrawer';
 import { FollowUpBumpModal } from '../../components/followups/FollowUpBumpModal';
 import { formatNigerianWhatsAppNumber, getDisplayPhoneNumber } from '../../utils/phoneUtils';
@@ -55,7 +52,6 @@ export const LeadsListPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [totalLeads, setTotalLeads] = useState(0);
-  const [viewMode, setViewMode] = useState<'table' | 'kanban'>('table');
 
   // Drawer & Modals State
   const [selectedLeadForDrawer, setSelectedLeadForDrawer] = useState<Lead | null>(null);
@@ -81,7 +77,7 @@ export const LeadsListPage: React.FC = () => {
     catalogSizeEstimate: 'medium',
   });
 
-  const pipelineStatuses = [
+  const leadStatuses = [
     'New',
     'Researching',
     'Qualified',
@@ -94,7 +90,7 @@ export const LeadsListPage: React.FC = () => {
     'Lost',
   ];
 
-  const filterTabs = ['All', 'WhatsApp Follow Up', ...pipelineStatuses];
+  const filterTabs = ['All', 'WhatsApp Follow Up', ...leadStatuses];
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -194,7 +190,7 @@ export const LeadsListPage: React.FC = () => {
   const handleStatusChange = async (leadId: string, newStatus: string) => {
     try {
       const updated = await updateLeadStatus(leadId, newStatus);
-      toast.success(`Pipeline status updated to ${newStatus}`);
+      toast.success(`Status updated to ${newStatus}`);
       setLeads((prev) => prev.map((l) => (l._id === leadId ? updated : l)));
     } catch (err) {
       toast.error('Failed to update lead status');
@@ -309,28 +305,6 @@ export const LeadsListPage: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-          {/* View Toggle */}
-          <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-            <button
-              onClick={() => setViewMode('table')}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition-all ${
-                viewMode === 'table' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              <LayoutList className="w-3.5 h-3.5" />
-              <span>List</span>
-            </button>
-            <button
-              onClick={() => setViewMode('kanban')}
-              className={`px-2.5 py-1 rounded-md text-xs font-semibold flex items-center gap-1 transition-all ${
-                viewMode === 'kanban' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-900'
-              }`}
-            >
-              <Kanban className="w-3.5 h-3.5" />
-              <span>Pipeline</span>
-            </button>
-          </div>
-
           <button
             onClick={() => handleStartQueue(selectedLeadIds.length > 0 ? 'selected' : 'uncontacted')}
             className="flex-1 sm:flex-initial px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:scale-98 text-white text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 transition-all"
@@ -388,11 +362,11 @@ export const LeadsListPage: React.FC = () => {
             )}
           </form>
 
-          <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider shrink-0 flex items-center gap-1">
+          <div className="flex items-start md:items-center gap-2 w-full md:w-auto">
+            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider shrink-0 flex items-center gap-1 pt-1 md:pt-0">
               <Filter className="w-3.5 h-3.5" /> Tab:
             </span>
-            <div className="flex items-center gap-1.5 flex-nowrap">
+            <div className="flex items-center gap-1.5 flex-wrap">
               {filterTabs.map((status) => (
                 <button
                   key={status}
@@ -440,12 +414,6 @@ export const LeadsListPage: React.FC = () => {
               </Button>
             </div>
           </div>
-        ) : viewMode === 'kanban' ? (
-          <LeadKanbanBoard
-            leads={leads}
-            onSelectLead={(l) => setSelectedLeadForDrawer(l)}
-            onStatusChange={handleStatusChange}
-          />
         ) : (
           <div>
             {/* 1. Mobile Cards View (< md) */}
@@ -532,7 +500,7 @@ export const LeadsListPage: React.FC = () => {
                         onChange={(e) => handleStatusChange(lead._id, e.target.value)}
                         className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-bold text-slate-800 shrink-0"
                       >
-                        {pipelineStatuses.map((st) => (
+                        {leadStatuses.map((st) => (
                           <option key={st} value={st}>
                             {st}
                           </option>
@@ -658,7 +626,7 @@ export const LeadsListPage: React.FC = () => {
                     <th className="py-3 px-3 font-semibold">Readiness Score</th>
                     <th className="py-3 px-3 font-semibold">Recommended Package</th>
                     <th className="py-3 px-3 font-semibold">Contact Channels</th>
-                    <th className="py-3 px-3 font-semibold">Pipeline Status</th>
+                    <th className="py-3 px-3 font-semibold">Status</th>
                     <th className="py-3 px-3 font-semibold text-right">Actions</th>
                   </tr>
                 </thead>
@@ -778,7 +746,7 @@ export const LeadsListPage: React.FC = () => {
                             onChange={(e) => handleStatusChange(lead._id, e.target.value)}
                             className="rounded border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-800 focus:outline-none focus:ring-1 focus:ring-slate-900"
                           >
-                            {pipelineStatuses.map((st) => (
+                            {leadStatuses.map((st) => (
                               <option key={st} value={st}>
                                 {st}
                               </option>

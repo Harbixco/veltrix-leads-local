@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Menu,
+  MessageSquare,
 } from 'lucide-react';
 
 interface TopbarProps {
@@ -70,14 +71,24 @@ export const Topbar: React.FC<TopbarProps> = ({ onToggleSidebar, onOpenMobileMen
           <div className="w-7 h-7 rounded-lg bg-brand-orange text-white flex items-center justify-center font-black text-xs shadow-xs">
             V
           </div>
-          <span className="font-extrabold text-xs tracking-wider text-slate-900">
+          <span className="hidden sm:inline font-extrabold text-xs tracking-wider text-slate-900">
             VELTRIX <span className="text-brand-orange">LEADS</span>
           </span>
         </div>
       </div>
 
-      {/* Right side: Actions, Notifications, User Profile */}
-      <div className="flex items-center gap-3">
+      {/* Right side: WhatsApp Follow Up Quick Tab, Notifications, User Profile */}
+      <div className="flex items-center gap-2 sm:gap-3">
+        <button
+          type="button"
+          onClick={() => navigate('/whatsapp-follow-up')}
+          className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] sm:text-xs font-bold shadow-xs transition-all active:scale-98"
+          title="View WhatsApp contacts you already messaged"
+        >
+          <MessageSquare className="w-3.5 h-3.5 fill-white shrink-0" />
+          <span className="whitespace-nowrap">WhatsApp Follow Up</span>
+        </button>
+
         {/* Notification Bell */}
         <div className="relative">
           <button

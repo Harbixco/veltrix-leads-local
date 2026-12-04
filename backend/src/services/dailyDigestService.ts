@@ -9,7 +9,7 @@ export interface DigestMetrics {
   newLeadsIngestedToday: number;
   hotLeadsViewed: Array<{ name: string; views: number; phone?: string; industry: string }>;
   followUpsDueTomorrow: Array<{ name: string; phone?: string; packageType: string }>;
-  pipelineValueToday: number;
+  activeLeadsCount: number;
 }
 
 export class DailyDigestService {
@@ -57,20 +57,10 @@ export class DailyDigestService {
       status: { $nin: ['Won', 'Lost', 'Unqualified', 'Do Not Contact'] },
     }).limit(10);
 
-    // 5. Total active pipeline estimate
-    const activeLeads = await Lead.find({
+    // 5. Total active prospects count
+    const activeLeadsCount = await Lead.countDocuments({
       status: { $in: ['Qualified', 'Contacted', 'Replied', 'Interested', 'Meeting Scheduled', 'Proposal Sent'] },
     });
-
-    const packageValues: Record<string, number> = {
-      'Starter Store': 85000,
-      'Business Store': 180000,
-      'Growth Store': 300000,
-    };
-
-    const pipelineValue = activeLeads.reduce((acc, lead) => {
-      return acc + (packageValues[lead.recommendedPackage] || 85000);
-    }, 0);
 
     return {
       timestamp: new Date(),
@@ -88,7 +78,7 @@ export class DailyDigestService {
         phone: l.phone,
         packageType: l.recommendedPackage,
       })),
-      pipelineValueToday: pipelineValue,
+      activeLeadsCount,
     };
   }
 
@@ -153,7 +143,7 @@ export class DailyDigestService {
               Veltrix Leads CRM • 6:00 PM WAT Daily Executive Digest
             </div>
             <h1 style="margin: 0; font-size: 24px; font-weight: 800; color: #ffffff; letter-spacing: -0.02em;">
-              Evening Sales & Pipeline Recap
+              Evening Sales & Outreach Recap
             </h1>
             <p style="margin: 8px 0 0 0; font-size: 13px; color: #94a3b8;">
               ${dateFormatted} • Lagos & Abuja Outreach Engine
@@ -180,8 +170,8 @@ export class DailyDigestService {
                     <div style="font-size: 11px; font-weight: 600; color: #16a34a; text-transform: uppercase; margin-top: 4px;">Ingested</div>
                   </td>
                   <td style="width: 25%; background-color: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px; padding: 14px 10px; text-align: center;">
-                    <div style="font-size: 18px; font-weight: 800; color: #c2410c;">₦${(metrics.pipelineValueToday / 1000).toFixed(0)}k</div>
-                    <div style="font-size: 11px; font-weight: 600; color: #ea580c; text-transform: uppercase; margin-top: 4px;">Pipeline</div>
+                    <div style="font-size: 22px; font-weight: 800; color: #c2410c;">${metrics.activeLeadsCount}</div>
+                    <div style="font-size: 11px; font-weight: 600; color: #ea580c; text-transform: uppercase; margin-top: 4px;">Active Leads</div>
                   </td>
                 </tr>
               </table>
@@ -250,7 +240,7 @@ export class DailyDigestService {
     await sendPitchEmail({
       to: adminEmail,
       subject: `📊 Veltrix Leads Daily Digest (${metrics.leadsPitchedToday} Pitched, ${metrics.demoViewsToday} Demo Views) — ${new Date().toLocaleDateString('en-GB')}`,
-      text: `Veltrix Leads 6:00 PM Daily Recap:\nPitched Today: ${metrics.leadsPitchedToday}\nDemo Views: ${metrics.demoViewsToday}\nIngested: ${metrics.newLeadsIngestedToday}\nPipeline: ₦${metrics.pipelineValueToday.toLocaleString()}`,
+      text: `Veltrix Leads 6:00 PM Daily Recap:\nPitched Today: ${metrics.leadsPitchedToday}\nDemo Views: ${metrics.demoViewsToday}\nIngested: ${metrics.newLeadsIngestedToday}\nActive Leads: ${metrics.activeLeadsCount}`,
       html: htmlContent,
     });
 

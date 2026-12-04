@@ -6,6 +6,7 @@ import {
   Users,
   Send,
   CalendarCheck,
+  MessageSquare,
 } from 'lucide-react';
 import { getDashboardMetrics } from '../../services/leadService';
 
@@ -36,12 +37,13 @@ export const MobileBottomNav: React.FC = () => {
     { name: 'Dashboard', path: '/', icon: LayoutDashboard },
     { name: 'Leads', path: '/leads', icon: Users },
     { name: 'Discovery', path: '/discovery', icon: Compass },
+    { name: 'WhatsApp Follow Up', path: '/whatsapp-follow-up', icon: MessageSquare },
     { name: 'Outreach', path: '/outreach', icon: Send },
     { name: 'Follow-ups', path: '/follow-ups', icon: CalendarCheck, badge: followUpsDue },
   ];
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5 flex items-center justify-around shadow-lg">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-1 py-1.5 flex items-stretch justify-around shadow-lg">
       {navItems.map((item) => {
         const Icon = item.icon;
         return (
@@ -49,9 +51,11 @@ export const MobileBottomNav: React.FC = () => {
             key={item.path}
             to={item.path}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-all relative ${
+              `flex-1 min-w-0 flex flex-col items-center justify-center py-1 px-0.5 rounded-xl transition-all relative ${
                 isActive
-                  ? 'text-brand-orange font-bold'
+                  ? item.path === '/whatsapp-follow-up'
+                    ? 'text-emerald-700 font-bold'
+                    : 'text-brand-orange font-bold'
                   : 'text-slate-500 hover:text-slate-900 font-medium'
               }`
             }
@@ -59,16 +63,22 @@ export const MobileBottomNav: React.FC = () => {
             {({ isActive }) => (
               <>
                 <div className="relative">
-                  <Icon className={`w-5 h-5 ${isActive ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
+                  <Icon className={`w-4 h-4 ${isActive ? 'stroke-[2.5]' : 'stroke-[1.8]'}`} />
                   {item.badge && item.badge > 0 ? (
-                    <span className="absolute -top-1 -right-2 px-1 min-w-[15px] h-3.5 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center animate-pulse shadow-xs">
+                    <span className="absolute -top-1 -right-2 px-1 min-w-[14px] h-3.5 rounded-full bg-rose-500 text-white text-[9px] font-extrabold flex items-center justify-center animate-pulse shadow-xs">
                       {item.badge}
                     </span>
                   ) : null}
                 </div>
-                <span className="text-[10px] mt-0.5 tracking-tight">{item.name}</span>
+                <span className="text-[9px] mt-0.5 leading-[1.1] text-center tracking-tight break-words max-w-full">
+                  {item.name}
+                </span>
                 {isActive && (
-                  <span className="w-1 h-1 rounded-full bg-brand-orange mt-0.5" />
+                  <span
+                    className={`w-1 h-1 rounded-full mt-0.5 ${
+                      item.path === '/whatsapp-follow-up' ? 'bg-emerald-600' : 'bg-brand-orange'
+                    }`}
+                  />
                 )}
               </>
             )}

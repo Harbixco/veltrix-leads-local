@@ -334,7 +334,26 @@ export const FollowUpsPage: React.FC<FollowUpsPageProps> = ({ defaultTab }) => {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200 pb-3 overflow-x-auto">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+        <button
+          onClick={() => handleSelectTab('whatsapp')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 ${
+            activeTab === 'whatsapp'
+              ? 'bg-emerald-700 text-white shadow-sm'
+              : 'bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50'
+          }`}
+        >
+          <MessageSquare className="w-3.5 h-3.5" />
+          <span>WhatsApp Follow Up</span>
+          <span
+            className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+              activeTab === 'whatsapp' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'
+            }`}
+          >
+            {counts.whatsapp}
+          </span>
+        </button>
+
         <button
           onClick={() => handleSelectTab('today')}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 ${
@@ -368,25 +387,6 @@ export const FollowUpsPage: React.FC<FollowUpsPageProps> = ({ defaultTab }) => {
             }`}
           >
             {counts.overdue}
-          </span>
-        </button>
-
-        <button
-          onClick={() => handleSelectTab('whatsapp')}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all shrink-0 ${
-            activeTab === 'whatsapp'
-              ? 'bg-emerald-700 text-white shadow-sm'
-              : 'bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50'
-          }`}
-        >
-          <MessageSquare className="w-3.5 h-3.5" />
-          <span>WhatsApp Follow Up</span>
-          <span
-            className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
-              activeTab === 'whatsapp' ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-800'
-            }`}
-          >
-            {counts.whatsapp}
           </span>
         </button>
 

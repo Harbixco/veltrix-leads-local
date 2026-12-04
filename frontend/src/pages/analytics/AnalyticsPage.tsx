@@ -60,9 +60,9 @@ export const AnalyticsPage: React.FC = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2 border-b border-slate-200">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Pipeline Analytics & Reporting</h1>
+          <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Sales Analytics & Reporting</h1>
           <p className="text-xs text-slate-500 mt-0.5">
-            Transparent breakdown derived directly from prospect scoring and outreach pipeline
+            Transparent breakdown derived directly from prospect scoring and outreach activity
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -130,7 +130,7 @@ export const AnalyticsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Pipeline Funnel Velocity */}
+      {/* Acquisition Funnel Velocity */}
       <Card
         title="Prospect Acquisition Funnel"
         description="Conversion progression from initial discovery to closed client store"

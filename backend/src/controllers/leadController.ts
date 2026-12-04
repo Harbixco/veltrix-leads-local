@@ -383,7 +383,7 @@ export const updateLeadStatus = async (req: AuthenticatedRequest, res: Response)
 
     res.status(200).json({
       success: true,
-      message: `Lead pipeline status updated to ${status}`,
+      message: `Lead status updated to ${status}`,
       data: lead,
     });
   } catch (error: any) {

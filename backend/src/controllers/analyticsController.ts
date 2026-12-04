@@ -21,7 +21,6 @@ export const getDashboardMetrics = async (_req: Request, res: Response): Promise
     let proposalsSent = 0;
     let convertedClients = 0;
     let lostDeals = 0;
-    let estimatedPipelineValue = 0;
     let followUpsDue = 0;
 
     const now = new Date();
@@ -70,12 +69,6 @@ export const getDashboardMetrics = async (_req: Request, res: Response): Promise
           break;
       }
 
-      // Pipeline value calculation (excluding Lost or Unqualified)
-      if (lead.status !== 'Lost' && lead.status !== 'Unqualified' && lead.status !== 'Do Not Contact') {
-        const value = PACKAGE_VALUES[lead.recommendedPackage] || 85000;
-        estimatedPipelineValue += value;
-      }
-
       // Follow-up check
       if (lead.nextFollowUpDate && new Date(lead.nextFollowUpDate) <= todayEnd) {
         followUpsDue++;
@@ -115,7 +108,6 @@ export const getDashboardMetrics = async (_req: Request, res: Response): Promise
         proposalsSent,
         convertedClients,
         conversionRate,
-        estimatedPipelineValue,
         followUpsDue,
         recentActivity,
       },
@@ -157,7 +149,6 @@ export const getAnalyticsBreakdown = async (_req: Request, res: Response): Promi
     let highPriority = 0;
     let mediumPriority = 0;
     let lowPriority = 0;
-    let totalPipelineValue = 0;
 
     leads.forEach((l) => {
       // Industry
@@ -216,10 +207,6 @@ export const getAnalyticsBreakdown = async (_req: Request, res: Response): Promi
           funnelCounts.lost++;
           break;
       }
-
-      if (l.status !== 'Lost' && l.status !== 'Unqualified' && l.status !== 'Do Not Contact') {
-        totalPipelineValue += pkgVal;
-      }
     });
 
     const industries = Object.entries(industryMap)
@@ -251,7 +238,6 @@ export const getAnalyticsBreakdown = async (_req: Request, res: Response): Promi
       success: true,
       data: {
         totalLeads,
-        totalPipelineValue,
         industries,
         cities,
         packages,

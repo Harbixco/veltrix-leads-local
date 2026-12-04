@@ -38,7 +38,7 @@ interface LeadDetailDrawerProps {
   onLeadUpdated: (updatedLead?: Lead) => void;
 }
 
-const PIPELINE_STATUSES: LeadStatus[] = [
+const LEAD_STATUSES: LeadStatus[] = [
   'New',
   'Researching',
   'Qualified',
@@ -309,7 +309,7 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50">
                   <label className="text-[10px] text-slate-500 uppercase font-bold tracking-wider block mb-1.5">
-                    Pipeline Status
+                    Lead Status
                   </label>
                   <select
                     value={currentLead.status}
@@ -317,7 +317,7 @@ export const LeadDetailDrawer: React.FC<LeadDetailDrawerProps> = ({
                     onChange={(e) => handleStatusChange(e.target.value)}
                     className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-slate-900"
                   >
-                    {PIPELINE_STATUSES.map((st) => (
+                    {LEAD_STATUSES.map((st) => (
                       <option key={st} value={st}>
                         {st}
                       </option>
