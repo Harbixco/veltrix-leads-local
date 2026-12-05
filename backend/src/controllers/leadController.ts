@@ -7,29 +7,39 @@ import { AIPitchService } from '../services/aiPitchService.js';
 
 const escapeRegex = (val: string): string => val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// Matches phone numbers with >= 7 digits even when formatted with spaces/dashes like "+234 803 123 4567"
+const VALID_PHONE_REGEX = /(?:\d[\s\-().]*){7,}/;
+
 const buildSearchOrConditions = (term: string): any[] => {
   const escaped = escapeRegex(term);
   const orConditions: any[] = [
     { businessName: { $regex: escaped, $options: 'i' } },
     { city: { $regex: escaped, $options: 'i' } },
+    { state: { $regex: escaped, $options: 'i' } },
+    { address: { $regex: escaped, $options: 'i' } },
     { phone: { $regex: escaped, $options: 'i' } },
     { email: { $regex: escaped, $options: 'i' } },
     { industry: { $regex: escaped, $options: 'i' } },
     { instagramUrl: { $regex: escaped, $options: 'i' } },
     { notes: { $regex: escaped, $options: 'i' } },
+    { 'activityHistory.notes': { $regex: escaped, $options: 'i' } },
   ];
 
   const digits = term.replace(/\D/g, '');
-  if (digits.length >= 4) {
+  if (digits.length >= 3) {
     const flexPattern = digits.split('').join('[\\s\\-()]*');
     orConditions.push({ phone: { $regex: flexPattern } });
 
-    if (digits.startsWith('0') && digits.length >= 4) {
+    if (digits.startsWith('0') && digits.length >= 3) {
       const localCore = digits.slice(1).split('').join('[\\s\\-()]*');
-      orConditions.push({ phone: { $regex: localCore } });
-    } else if (digits.startsWith('234') && digits.length >= 6) {
+      if (localCore) {
+        orConditions.push({ phone: { $regex: localCore } });
+      }
+    } else if (digits.startsWith('234') && digits.length >= 5) {
       const intlCore = digits.slice(3).split('').join('[\\s\\-()]*');
-      orConditions.push({ phone: { $regex: intlCore } });
+      if (intlCore) {
+        orConditions.push({ phone: { $regex: intlCore } });
+      }
     }
   }
 
@@ -48,7 +58,7 @@ const getWhatsAppFollowUpConditions = (): any[] => [
   },
   {
     $or: [
-      { phone: { $exists: true, $ne: '', $regex: /[0-9]{7,}/ } },
+      { phone: { $exists: true, $ne: '', $regex: VALID_PHONE_REGEX } },
       { 'activityHistory.action': /whatsapp/i },
       { 'activityHistory.notes': /whatsapp/i },
     ],
@@ -82,7 +92,7 @@ export const getLeads = async (req: Request, res: Response): Promise<void> => {
     }
 
     if (hasPhone === 'true') {
-      query.phone = { $exists: true, $ne: '', $regex: /[0-9]{7,}/ };
+      query.phone = { $exists: true, $ne: '', $regex: VALID_PHONE_REGEX };
     }
 
     if (followUpFilter) {

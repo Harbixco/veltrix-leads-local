@@ -93,6 +93,14 @@ export const LeadsListPage: React.FC = () => {
   const filterTabs = ['All', 'WhatsApp Follow Up', ...leadStatuses];
 
   useEffect(() => {
+    const paramStatus = searchParams.get('status');
+    if (paramStatus && filterTabs.includes(paramStatus) && paramStatus !== statusFilter) {
+      setStatusFilter(paramStatus);
+      setPage(1);
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
     const timer = setTimeout(() => {
       setPage(1);
       setDebouncedSearch(searchQuery.trim());
